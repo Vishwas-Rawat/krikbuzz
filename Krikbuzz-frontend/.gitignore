@@ -1,2 +1,4 @@
 node_modules/
 dist/
+# Vite cache (made by "npm run dev", rebuilt automatically)
+.vite/
