@@ -55,7 +55,7 @@ public class AuthService {
                 Role.FAN
         );
         user = userRepository.save(user);
-        return new AuthResponse(jwtService.createToken(user), UserDto.from(user));
+        return new AuthResponse(jwtService.createToken(user), toUserDto(user));
     }
 
     @Transactional(readOnly = true)
@@ -68,14 +68,31 @@ public class AuthService {
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
-        return new AuthResponse(jwtService.createToken(user), UserDto.from(user));
+        return new AuthResponse(jwtService.createToken(user), toUserDto(user));
     }
 
     @Transactional(readOnly = true)
     public UserDto me(Long userId) {
-        return userRepository.findById(userId)
-                .map(UserDto::from)
+        User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "User not found"));
+        return toUserDto(user);
+    }
+
+    /**
+     * Turns the database User into the UserDto we send back.
+     * The password hash is NOT copied, so it never leaves the server.
+     * Used by signup, login and me, so it is written only once.
+     */
+    private UserDto toUserDto(User user) {
+        return new UserDto(
+                user.getId(),
+                user.getEmail(),
+                user.getName(),
+                user.getNickname(),
+                user.getDisplayName(),
+                user.getAvatar(),
+                user.getRole().name().toLowerCase()   // "fan" or "admin"
+        );
     }
 
     private static String normalizeEmail(String email) {

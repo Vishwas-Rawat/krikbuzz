@@ -33,31 +33,47 @@ Krikbuzz app/
         │   │   └── AdminSeeder.java       Creates the admin account at startup
         │   ├── controller/
         │   │   ├── HealthController.java  GET /api/health
-        │   │   └── AuthController.java    signup, login, me
+        │   │   ├── AuthController.java    signup, login, me
+        │   │   └── MatchController.java   matches list, one match, balls?since
         │   ├── dto/                       Shapes of request and response JSON
         │   │   ├── SignupRequest.java, LoginRequest.java
-        │   │   └── AuthResponse.java, UserDto.java
+        │   │   ├── AuthResponse.java, UserDto.java
+        │   │   ├── MatchDto.java, MatchesResponse.java, ScoreboardDto.java
+        │   │   └── BallDto.java, BallsResponse.java, NewBall.java
         │   ├── entity/
         │   │   ├── User.java              One row of the users table
-        │   │   └── Role.java              FAN or ADMIN
+        │   │   ├── Role.java              FAN or ADMIN
+        │   │   ├── Match.java             One row of the matches table
+        │   │   ├── Ball.java              One row of the balls table (one delivery)
+        │   │   ├── MatchStatus.java, ExtraType.java   LIVE/ENDED, WD/NB
+        │   │   ├── Commentary.java        One row of the commentary table (one line per ball)
+        │   │   └── CommentarySource.java  AI or FALLBACK
         │   ├── exception/
         │   │   ├── ApiException.java          An error with an HTTP status
         │   │   └── GlobalExceptionHandler.java Turns errors into clean JSON
         │   ├── repository/
-        │   │   └── UserRepository.java    Talks to the users table
+        │   │   ├── UserRepository.java    Talks to the users table
+        │   │   ├── MatchRepository.java   Talks to matches (+ row lock for new balls)
+        │   │   ├── BallRepository.java    Talks to balls (since, by game, last ball)
+        │   │   └── CommentaryRepository.java  Talks to commentary (by ball, many balls)
         │   ├── security/
         │   │   ├── JwtService.java        Makes and checks tokens
         │   │   ├── JwtAuthFilter.java     Reads the token on every request
         │   │   └── AuthUser.java          "Who is calling" (id, email, role)
         │   └── service/
         │       ├── AuthService.java       Signup and login logic
-        │       └── AvatarOptions.java     The list of allowed avatars
+        │       ├── AvatarOptions.java     The list of allowed avatars
+        │       ├── MatchService.java      Matches + their live score
+        │       ├── BallService.java       Save a ball with the next seq; balls since
+        │       └── ScoreCalculator.java   Score maths: runs, wickets, overs, run rate
         ├── main/resources/
         │   ├── application.properties      Common settings (DB, JWT, admin)
         │   ├── application-dev.properties  Laptop settings
         │   ├── application-prod.properties Live server settings
         │   └── db/migration/
-        │       └── V1__create_users_table.sql  SQL that creates the users table
+        │       ├── V1__create_users_table.sql  SQL that creates the users table
+        │       ├── V2__create_matches_and_balls.sql  matches + balls tables, demo match
+        │       └── V3__create_commentary_table.sql   commentary table
         ├── test/java/com/krikbuzz/        Tests (unit + contract)
         └── test/resources/
             └── application-test.properties  Tests use a fake in-memory database
@@ -327,8 +343,88 @@ Log in with the admin email from `.env.dev` to see the ADMIN badge.
 - Changing colours inside components → change them in `styles/theme.css` instead.
 - Committing `node_modules/` or `dist/` → both are in `.gitignore`.
 
+## Feature 4: Matches, balls and scoreboard ✅
+
+### What it does
+Saves every ball with a number (`seq`), works out the scoreboard from the balls, and
+gives two public APIs: the matches list and "balls after seq". The simulator (next
+feature) will be the one creating balls.
+
+### The tables
+```mermaid
+erDiagram
+    matches ||--o{ balls : "one match, many balls"
+    balls ||--o| commentary : "one ball, at most one line"
+```
+**matches**: `id` (text, e.g. `demo`), `team_a`, `team_b`, `status` (LIVE/ENDED),
+`overs_per_innings` (5), `current_game_no` (the demo loops: 1, 2, 3...), `created_at`.
+The migration also adds the `demo` row.
+
+**balls** (one row = one delivery): `id`, `match_id`, `seq`, `game_no`, `innings`,
+`over_no` (starts at 1), `runs` (extras included), `extra_type` (NULL, WD or NB),
+`is_wicket`, `batter`, `bowler`, `created_at`.
+Rule: `UNIQUE (match_id, seq)`, so the same number can never appear twice.
+
+**commentary** (one row = the line for one ball, table ready, filled by the AI feature):
+`id`, `ball_id` (UNIQUE, so at most one line per ball), `text` (max 300), `source`
+(`AI` or `FALLBACK`), `created_at`.
+- Why a separate table: the ball is saved and sent to fans first; the line comes a
+  moment later. So a ball row is never changed.
+- **FALLBACK**: if the AI fails, is too slow (about 2 s) or writes a number that isn't in
+  the ball, we use a template filled from the ball data, e.g. "FOUR! R. Mehta hits A. Verma
+  for four." `source` remembers which one was used.
+
+### Big ideas in simple words
+- **The score is never stored.** It is added up from the balls every time. One source
+  of truth, so it can't go out of sync.
+- **Legal balls only for overs.** A wide or no-ball gives runs but doesn't move the
+  over: 10.3 → wide → still 10.3. `Ball.isLegal()` decides this.
+- **seq = last seq + 1.** `BallService.addBall()` first locks the match row
+  (`SELECT ... FOR UPDATE`), so two balls saved at the same moment wait in a line and
+  can't get the same number. The UNIQUE rule is the safety net.
+- **seq never resets.** When the demo starts game 2, `game_no` goes up but `seq` keeps
+  going (…120, 121…). The scoreboard only counts the current game.
+- **Why the match id is text:** the judges' tests call `/api/matches/demo/...`.
+- **Why `match_id` is a plain column, not `@ManyToOne`:** loading 500 balls never
+  loads the match again and again. Simple and fast.
+
+### Flow: GET /api/matches/demo/balls?since=40
+```mermaid
+flowchart LR
+  A[Fan] -->|GET balls?since=40| B[MatchController.balls]
+  B --> C[BallService.ballsSince]
+  C -->|404 if no match| D[MatchService.findMatch]
+  C --> E[BallRepository: seq > 40 ORDER BY seq]
+  E --> F[(balls table)]
+  C -->|toBallDto for each ball| B -->|"{ balls: [41, 42, ...] }"| A
+```
+
+### Example
+```
+GET /api/matches/demo/balls?since=1
+{ "balls": [ { "type": "ball", "seq": 2, "matchId": "demo", "gameNo": 1,
+               "innings": 1, "over": 1, "runs": 4, "extra": null, "wicket": false,
+               "batter": "R. Mehta", "bowler": "A. Verma", "createdAt": "..." } ] }
+```
+`GET /api/matches` gives `{ "matches": [ { "id": "demo", ..., "lastSeq": 3,
+"score": { "runs": 5, "wickets": 1, "overs": "0.2", "runRate": 15.0, ... } } ] }`
+
+### How a database row becomes JSON
+DTOs are plain records (just the shape). The service copies the fields with a small
+method: `AuthService.toUserDto()`, `BallService.toBallDto()`, `MatchService.toDto()`.
+Lists use a normal `for` loop: make an empty list, add one DTO per row.
+
+### Key code to read
+- `service/ScoreCalculator.java`: `score()` (the M2 rules)
+- `service/BallService.java`: `addBall()` and `ballsSince()`
+- `repository/BallRepository.java`: method names that become SQL
+
+### Common mistakes
+- Counting a wide as a ball → overs and run rate go wrong.
+- Resetting seq for a new game → reconnecting fans miss balls. Use `game_no` instead.
+- Editing V1 or V2 after they ran → Flyway error. Always add a new V3 file.
+
 ## Next features (filled in as we build)
-2. Matches, balls, scoreboard
 3. Simulator + replay
 4. WebSocket hub
 5. Predictions + leaderboard
