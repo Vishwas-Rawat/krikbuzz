@@ -5,7 +5,7 @@
 
 ---
 
-## Question 1: "How does a fan get the balls they missed?" (planned)
+## Question 1: "How does a fan get the balls they missed?" (REST part done ✅, WebSocket planned)
 
 **The idea in one line:** every ball has a number, and the phone asks for
 "everything after my last number".
@@ -28,6 +28,11 @@ sequenceDiagram
 it saw. When it reconnects, it says 'send me everything after 40'. The server sends
 41, 42, 43 in order, then carries on live. So the fan never misses a ball and never
 sees one twice."
+
+**In my code (built):** `GET /api/matches/demo/balls?since=40` runs
+`BallRepository.findByMatchIdAndSeqGreaterThanOrderBySeqAsc()`, which is
+`WHERE match_id = 'demo' AND seq > 40 ORDER BY seq`. The `UNIQUE (match_id, seq)` index
+makes it fast. The WebSocket will use the same method for its first "catch-up" batch.
 
 ---
 
@@ -181,6 +186,33 @@ stored scrambled, never as plain text."
 ### "Why Java 17?"
 "It's stable and it's what I know best. To handle many more users later, Java 21
 would be my next step."
+
+### "Why don't you store the score in the matches table?"
+"The balls are the truth. The score is just their total, so I calculate it from the balls.
+If I stored it in two places, one day they would disagree. Overs count only legal balls:
+a wide gives a run but doesn't move the over."
+
+### "How do you make sure two balls never get the same number?"
+"When I add a ball, I lock that match's row first (`SELECT ... FOR UPDATE`), read the last
+seq and add 1. A second ball at the same moment has to wait. And the database has
+`UNIQUE (match_id, seq)` as a safety net."
+
+### "The demo match loops forever. Doesn't seq start again from 1?"
+"No. Each loop gets a new `game_no`, but seq keeps going up. If seq restarted, a fan who
+reconnects with 'since 120' would never get the new game's balls 1, 2, 3."
+
+### "Where do you turn entities into DTOs?"
+"DTOs are plain records. Each service has one small method that copies the fields,
+like `toUserDto()` in AuthService. It's in one place, so the password hash is never
+copied by mistake, and adding a field means changing one method."
+
+### "Why is commentary a separate table?"
+"The ball goes to fans first and the AI line comes later. With a separate table I never
+update a ball row. `UNIQUE (ball_id)` means one line per ball, and `source` shows if the
+AI wrote it or my template did, so I can see how often the AI failed."
+
+### "Why is the match id a string?"
+"The judges' tests call the match `demo` in the URL, so the id has to be text we choose."
 
 ### "How do you stop a fan from guessing twice?" (planned)
 "The database itself has a rule: one guess per fan per over. Even if two requests

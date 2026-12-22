@@ -16,8 +16,9 @@
 | POST /api/auth/signup | Auth | done ✅ |
 | POST /api/auth/login | Auth | done ✅ |
 | GET /api/auth/me | Auth (helper) | done ✅ |
-| GET /api/matches | Matches | planned |
-| GET /api/matches/:id/balls?since= | Live feed | planned |
+| GET /api/matches | Matches | done ✅ |
+| GET /api/matches/:id | Matches (helper) | done ✅ |
+| GET /api/matches/:id/balls?since= | Live feed | done ✅ |
 | WebSocket /ws?matchId=&since= | Realtime | planned |
 | POST /api/matches/:id/predictions | Predictions | planned |
 | GET /api/matches/:id/leaderboard | Predictions | planned |
@@ -102,7 +103,8 @@ flowchart LR
 | Service | `service/AvatarOptions.java` | `isValid()` | Avatar must be from the allowed list |
 | Repository | `repository/UserRepository.java` | `existsByEmail()`, `existsByNicknameIgnoreCase()`, `save()` | Talks to `users` |
 | Security | `security/JwtService.java` | `createToken()` | Makes the signed token |
-| DTO | `dto/AuthResponse.java`, `dto/UserDto.java` | `UserDto.from()` | Reply without the password hash |
+| DTO | `dto/AuthResponse.java`, `dto/UserDto.java` | (records) | Shape of the reply |
+| Service | `service/AuthService.java` | `toUserDto()` | Copies User → UserDto, leaves the password hash out |
 | Errors | `exception/GlobalExceptionHandler.java` | handlers | 400 bad input, 409 already taken |
 
 ---
@@ -166,3 +168,59 @@ flowchart LR
 | Security | `security/JwtService.java` | `parseToken()` | Checks signature and expiry |
 | Controller | `controller/AuthController.java` | `me()` | Gets the user via @AuthenticationPrincipal |
 | Service | `service/AuthService.java` | `me()` | Loads the user by id |
+
+---
+
+## GET /api/matches — done ✅
+**What it does**: lists matches with their live score. Public, no token.
+Reply: `{ "matches": [ { id, teamA, teamB, status, oversPerInnings, lastSeq, score } ] }`
+
+```mermaid
+flowchart LR
+    A[React app] -->|GET /api/matches| B[JwtAuthFilter: public GET]
+    B --> C[MatchController.list]
+    C --> D[MatchService.listMatches]
+    D -->|findAll| E[MatchRepository] --> F[(matches)]
+    D -->|balls of current game| G[BallRepository] --> H[(balls)]
+    D --> I[ScoreCalculator.score]
+    I -->|runs, wickets, overs, run rate| D --> C -->|JSON| A
+```
+
+| Layer | File | Function | What it does |
+|---|---|---|---|
+| Security | `config/SecurityConfig.java` | `securityFilterChain()` | GET /api/matches/** is public |
+| Controller | `controller/MatchController.java` | `list()` | Wraps the list as `{ "matches": [...] }` |
+| Service | `service/MatchService.java` | `listMatches()`, `toDto()` | Loads matches, their balls and last seq |
+| Repository | `repository/BallRepository.java` | `findByMatchIdAndGameNoOrderBySeqAsc()`, `findTopByMatchIdOrderBySeqDesc()` | Balls of the current game; newest ball |
+| Logic | `service/ScoreCalculator.java` | `score()` | Legal balls only for overs; run rate 2 decimals |
+| DTO | `dto/MatchDto.java`, `dto/ScoreboardDto.java` | (records) | The JSON shape; `MatchService.toDto()` fills it |
+
+`GET /api/matches/:id` is the same path for one match (`MatchController.get()` →
+`MatchService.getMatch()`), and gives 404 `{"error":"Match not found"}` for a wrong id.
+
+---
+
+## GET /api/matches/:id/balls?since=&lt;seq&gt; — done ✅
+**What it does**: every ball AFTER `since`, oldest first. Public. `since` missing = 0 (all balls).
+Reply: `{ "balls": [ { "type": "ball", "seq": 41, ... } ] }`
+
+```mermaid
+flowchart LR
+    A[Fan / judges' test] -->|GET balls?since=40| B[MatchController.balls]
+    B --> C[BallService.ballsSince]
+    C -->|match exists?| D[MatchService.findMatch]
+    D -->|no| X[404 Match not found]
+    C -->|seq > 40 ORDER BY seq| E[BallRepository] --> F[(balls)]
+    C -->|toBallDto for each ball| B -->|"{ balls: [...] }"| A
+```
+
+| Layer | File | Function | What it does |
+|---|---|---|---|
+| Controller | `controller/MatchController.java` | `balls()` | Reads `since` (default 0), wraps as `{ "balls": [...] }` |
+| Service | `service/BallService.java` | `ballsSince()` | 404 check, negative since → 0 |
+| Repository | `repository/BallRepository.java` | `findByMatchIdAndSeqGreaterThanOrderBySeqAsc()` | `WHERE match_id=? AND seq>? ORDER BY seq` (uses the unique index) |
+| Service | `service/BallService.java` | `toBallDto()` | Ball → BallDto: adds `"type": "ball"`, extra as `"wd"`/`"nb"`/null |
+| DTO | `dto/BallDto.java` | (record) | The JSON shape of one ball |
+
+**How balls get in (used by the simulator next):** `BallService.addBall()` →
+`MatchRepository.findByIdForUpdate()` (locks the match row) → last seq + 1 → save.

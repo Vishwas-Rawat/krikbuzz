@@ -33,9 +33,13 @@ If the AI is slow or fails, we use a simple ready-made line instead.
 We will design these one by one, together with each feature:
 - **users** ✅: people who sign up. Email, scrambled password, name, optional
   nickname and avatar, and role (fan or admin). Built in feature 2.
-- **matches**: the matches (for now just `demo`)
-- **balls**: every ball bowled, each with its number
-- **commentary**: the AI line for each ball
+- **matches** ✅: id (like `demo`), the two teams, live or ended, 5 overs per innings,
+  and which game of the loop is on. No score here. Built in feature 4.
+- **balls** ✅: every ball bowled, with its number (seq), game, innings, over, runs,
+  wide/no-ball, wicket, batter and bowler. Built in feature 4.
+- **commentary** ✅ (table ready): the line for each ball, one per ball, in its own table
+  because it arrives after the ball. `source` says AI or FALLBACK (our template when the
+  AI fails or is slow). Filling it comes with the AI feature.
 - **predictions**: each fan's guess for an over
 - **chat_messages**: fan chat
 
@@ -103,6 +107,8 @@ One server holding all the live connections. We fix it in this order:
 - **Plain WebSocket**: the judges test with a plain WebSocket link.
 - **Database rules for "no duplicates"**: safer than checking in code.
 - **Ball numbers never restart**: so reconnecting always works.
+- **Score is calculated, not stored**: one source of truth (the balls), never out of sync.
+- **Lock the match row when adding a ball**: two balls can't get the same number.
 - **AI on the side**: the score must never wait.
 - **Java 17**: stable and what I know.
 - **Flyway for tables**: every table change is a numbered SQL file, same everywhere.
