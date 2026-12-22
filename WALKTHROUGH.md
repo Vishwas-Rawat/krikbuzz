@@ -1,0 +1,192 @@
+# Krikbuzz Live — Walkthrough Prep (simple version)
+
+> Read the answer, look at the picture, then say it out loud in your own words.
+> "(planned)" = designed, not built yet. Update after every feature.
+
+---
+
+## Question 1: "How does a fan get the balls they missed?" (planned)
+
+**The idea in one line:** every ball has a number, and the phone asks for
+"everything after my last number".
+
+```mermaid
+sequenceDiagram
+    participant Phone as Fan's phone
+    participant Server
+    participant DB as Database
+    Note over Phone: Saw ball 40, then internet dropped
+    Phone->>Server: Reconnect: send me everything after 40
+    Server->>DB: Get balls after 40
+    DB-->>Server: Balls 41, 42, 43
+    Server-->>Phone: 41, 42, 43 (in order)
+    Server-->>Phone: Then new live balls: 44, 45...
+```
+
+**Say it like this:**
+"Every ball gets a number that only goes up. The phone remembers the last number
+it saw. When it reconnects, it says 'send me everything after 40'. The server sends
+41, 42, 43 in order, then carries on live. So the fan never misses a ball and never
+sees one twice."
+
+---
+
+## Question 2: "How do you stop the AI from making up numbers?" (planned)
+
+**The idea in one line:** my code does the maths, the AI only puts it into words,
+and I check its answer.
+
+```mermaid
+flowchart LR
+    A[Fan asks: Who is top scorer?] --> B[My code gets stats from the database]
+    B --> C[AI gets ONLY these facts]
+    C --> D{Are all numbers in the answer from my facts?}
+    D -->|Yes| E[Show the answer]
+    D -->|No| F[Show: Sorry, I don't have that data]
+```
+
+**Say it like this:**
+"The AI never calculates anything. My code takes the real stats from the database
+and gives only those to the AI, with the rule 'answer only from this'. Then I check
+the answer. If it has a number that isn't in my facts, I don't show it. If the data
+can't answer the question, it says it doesn't know."
+
+---
+
+## Question 3: "What breaks first at 100,000 fans?" (planned)
+
+**The idea in one line:** first make one server smarter, and only then add more servers.
+
+**What breaks first:** one server holding 100,000 live connections, and sending
+every ball to all of them.
+
+**Fix it in this order:**
+
+```mermaid
+flowchart TB
+    A[Step 1: Make one server smarter] --> B[Step 2: Keep recent balls in memory]
+    B --> C[Step 3: Cheaper chat checks]
+    C --> D[Step 4: Still not enough? Add servers + Redis]
+```
+
+1. **Make one server smarter.** Build each ball's message only once, not 100,000
+   times. If one fan's phone is slow, skip it so it doesn't hold up everyone else.
+2. **Keep recent balls in memory.** When the internet comes back, thousands of fans
+   reconnect at once. If all of them ask the database, it gets flooded. So recent
+   balls are kept in memory and the database isn't needed for them.
+3. **Cheaper chat checks.** Don't send every message to the AI. First check against a
+   simple list of bad words, and send only doubtful messages to the AI.
+4. **Add servers.** If it's still not enough, run more servers and use Redis to pass
+   every ball to all of them.
+
+```mermaid
+flowchart TB
+    S[Simulator: new ball] --> R[(Redis)]
+    R --> A[Server 1]
+    R --> B[Server 2]
+    R --> C[Server 3]
+    A --> F1[Fans 1 to 33k]
+    B --> F2[Fans 33k to 66k]
+    C --> F3[Fans 66k to 100k]
+```
+
+**Say it like this:**
+"The first thing to break is one server holding all the live connections. Before
+adding servers, I'd make one server smarter: build each ball's message once, and
+skip slow phones so they don't slow down everyone. Second, when thousands of fans
+reconnect together, they'd flood the database, so I keep recent balls in memory.
+Third, I'd check chat with a simple bad-word list first and send only doubtful
+messages to the AI. If that's still not enough, I'd run more servers and use Redis
+so every server gets every ball."
+
+---
+
+## Other questions they may ask
+
+### "Why does the score come before the commentary?"
+
+```mermaid
+flowchart LR
+    S[New ball] --> H[Sent to all fans at once]
+    S -.->|on the side| AI[AI writes a line, 2-3 sec]
+    AI -.-> H2[Commentary sent later]
+```
+
+"The score must reach fans in under a second. The AI takes 2 to 3 seconds. So the
+ball goes first, and the AI works on the side. If the AI fails, I use a simple
+ready-made line."
+
+### "How do you store passwords?"
+**The idea in one line:** never the real password, only a one-way scrambled version.
+
+```mermaid
+flowchart LR
+    P[secret123] -->|BCrypt| H["$2a$10$Xy... saved in DB"]
+    L[Login: typed password] -->|BCrypt compare| H
+```
+
+"I never store the real password. BCrypt turns it into a one-way hash, and it adds a
+random salt, so two people with the same password get different hashes. At login,
+BCrypt checks the typed password against the hash. Even if the database leaks,
+nobody can read the passwords."
+
+### "How does login work? What is the token?"
+**The idea in one line:** after login you get a signed ID card, and you show it with every request.
+
+```mermaid
+sequenceDiagram
+    participant Phone
+    participant Server
+    Phone->>Server: Login (email + password)
+    Server-->>Phone: Token (id, email, role, expiry + signature)
+    Phone->>Server: Any request + "Bearer token"
+    Server->>Server: Check signature and expiry
+    Server-->>Phone: Answer (or 401 if bad token)
+```
+
+"After login, I give the user a JWT token. It holds their id, email, role and an
+expiry time, and it's signed with a secret key only the server knows. The phone sends
+it with every request. A filter checks the signature and expiry before any
+controller runs. If someone changes the token, the signature breaks and they get 401.
+The server doesn't keep sessions, so it's stateless and easy to scale."
+
+### "How do you make sure only admins do admin things?"
+"Roles are checked on the server, not just hidden in the UI. Signup always creates a
+fan, so nobody can make themselves admin. The admin is created at startup from env
+variables. Admin APIs have @PreAuthorize with the ADMIN role, so a fan gets 403 even
+if they call the API directly."
+
+### "What if two people sign up with the same email at the same moment?"
+"My code checks first, but two requests can both pass that check at the same time.
+So the database also has a unique rule on email. The second insert fails, and I turn
+that into a clean 409 error."
+
+### "Why same error for wrong email and wrong password?"
+"So an attacker can't use the login form to find out which emails are registered."
+
+### "Why Flyway and not let Hibernate create tables?"
+"With Flyway, every table change is a numbered SQL file in git, so I can see the exact
+database history and it's the same on my laptop and on the server. Hibernate only
+validates that my Java classes match the tables."
+
+### "Why two settings modes, dev and prod?"
+"My laptop and the live server need different settings. On my laptop I want full
+error details to fix bugs. On the live server I hide them from users for safety."
+
+### "How do you keep passwords and keys safe?"
+"They are never in the code. On my laptop they're in a private file that doesn't
+go to GitHub. On the server they're in the hosting settings. User passwords are
+stored scrambled, never as plain text."
+
+### "Why Java 17?"
+"It's stable and it's what I know best. To handle many more users later, Java 21
+would be my next step."
+
+### "How do you stop a fan from guessing twice?" (planned)
+"The database itself has a rule: one guess per fan per over. Even if two requests
+come at the same moment, the second one is rejected."
+
+---
+
+## My doubts list
+- (write any doubt here, ask Claude the next morning)
