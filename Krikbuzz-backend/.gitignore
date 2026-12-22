@@ -1,0 +1,11 @@
+target/
+.idea/
+*.iml
+.vscode/
+*.log
+.DS_Store
+
+# Secrets: never commit real env files, only the .example ones
+.env
+.env.*
+!.env*.example
