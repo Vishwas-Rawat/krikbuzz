@@ -1,0 +1,78 @@
+package com.krikbuzz.service;
+
+import com.krikbuzz.dto.ScoreboardDto;
+import com.krikbuzz.entity.Ball;
+import com.krikbuzz.entity.ExtraType;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** Unit tests for the scoreboard maths (rule M2). No Spring, no database. */
+class ScoreCalculatorTest {
+
+    private long seq = 0;
+
+    private Ball ball(int innings, int over, int runs, ExtraType extra, boolean wicket) {
+        return new Ball("demo", ++seq, 1, innings, over, runs, extra, wicket, "Batter", "Bowler");
+    }
+
+    @Test
+    void noBallsYetIsZero() {
+        ScoreboardDto s = ScoreCalculator.score(List.of(), 1);
+        assertThat(s.runs()).isZero();
+        assertThat(s.wickets()).isZero();
+        assertThat(s.overs()).isEqualTo("0.0");
+        assertThat(s.runRate()).isZero();
+        assertThat(s.innings()).isEqualTo(1);
+    }
+
+    @Test
+    void sixLegalBallsMakeOneOver() {
+        List<Ball> balls = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            balls.add(ball(1, 1, 1, null, false));
+        }
+        ScoreboardDto s = ScoreCalculator.score(balls, 1);
+        assertThat(s.overs()).isEqualTo("1.0");
+        assertThat(s.runs()).isEqualTo(6);
+        assertThat(s.runRate()).isEqualTo(6.0);
+    }
+
+    @Test
+    void widesAndNoBallsAddRunsButNotBalls() {
+        List<Ball> balls = List.of(
+                ball(1, 1, 4, null, false),
+                ball(1, 1, 1, ExtraType.WD, false),   // wide: +1 run, not a ball
+                ball(1, 1, 1, ExtraType.NB, false),   // no-ball: +1 run, not a ball
+                ball(1, 1, 0, null, true)             // wicket on a legal ball
+        );
+        ScoreboardDto s = ScoreCalculator.score(balls, 1);
+        assertThat(s.runs()).isEqualTo(6);
+        assertThat(s.wickets()).isEqualTo(1);
+        assertThat(s.legalBalls()).isEqualTo(2);
+        assertThat(s.overs()).isEqualTo("0.2");
+        assertThat(s.runRate()).isEqualTo(18.0); // 6 runs * 6 / 2 balls
+    }
+
+    @Test
+    void onlyTheCurrentInningsIsCounted() {
+        List<Ball> balls = List.of(
+                ball(1, 1, 6, null, false),
+                ball(1, 1, 6, null, true),
+                ball(2, 1, 2, null, false)            // newest ball is innings 2
+        );
+        ScoreboardDto s = ScoreCalculator.score(balls, 1);
+        assertThat(s.innings()).isEqualTo(2);
+        assertThat(s.runs()).isEqualTo(2);
+        assertThat(s.wickets()).isZero();
+    }
+
+    @Test
+    void oversAndRunRateFormat() {
+        assertThat(ScoreCalculator.formatOvers(64)).isEqualTo("10.4");
+        assertThat(ScoreCalculator.runRate(87, 64)).isEqualTo(8.16);
+    }
+}
