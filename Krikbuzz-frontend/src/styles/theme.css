@@ -1,0 +1,31 @@
+/* Light cricket theme. Change a colour here and it changes everywhere. */
+:root {
+  --page: #F2F6F3;          /* soft green-white page */
+  --grass-1: #2F8A4A;       /* outfield stripes */
+  --grass-2: #2A7F43;
+  --text: #16241B;
+  --muted: #5B6B60;
+  --card: #FFFFFF;
+  --border: #DDE6DF;
+
+  --board: #123C28;         /* scoreboard */
+  --board-edge: #0B2A1B;
+  --tile: #0B2A1B;
+  --tile-label: #BFD9C6;
+
+  --green: #15803D;
+  --red: #B91C1C;
+  --live: #DC2626;
+  --four: #1D4ED8;
+  --six: #D97706;
+  --wicket: #991B1B;
+  --dot: #E6EDE8;
+  --empty: #C9D6CD;
+  --pitch-1: #E2C98F;
+  --pitch-2: #D4B87A;
+
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-score: 'Teko', 'Arial Narrow', sans-serif;
+  --radius: 18px;
+  --band: 240px;            /* height of the green grass band at the top */
+}

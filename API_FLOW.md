@@ -41,6 +41,8 @@ flowchart LR
 ```
 
 - **React page**: the screen; calls the API using a helper in `src/api/`.
+  Frontend path: page (`pages/`) → `api/auth.js` → `api/client.js` (adds the token,
+  reads errors) → `fetch` → Vite proxy (dev only, 5173 → 8080) → backend.
 - **JwtAuthFilter**: reads the token, finds who the user is.
 - **Controller**: receives the request, checks the input, calls the service. No logic here.
 - **Service**: the real logic (rules, calculations).
@@ -71,7 +73,9 @@ No service or database: it only proves the app is running.
 
 ```mermaid
 flowchart LR
-    A[React signup page] -->|POST email, password, name| B[JwtAuthFilter: no token, public]
+    P[AuthPage.submit] -->|validateSignup ok| Q[authApi.signup]
+    Q --> R[client.js api: fetch]
+    R -->|POST email, password, name, nickname, avatar| B[JwtAuthFilter: no token, public]
     B --> C[AuthController.signup]
     C -->|@Valid ok| D[AuthService.signup]
     D -->|email taken?| E[UserRepository]
@@ -79,11 +83,18 @@ flowchart LR
     D -->|save FAN| E
     E -->|INSERT| G[(users table)]
     D -->|make token| H[JwtService.createToken]
-    H --> C -->|token + user| A
+    H --> C -->|token + user| R
+    R --> S[useAuth.signIn: save token in localStorage]
+    S --> T[HomePage: Hi, name]
 ```
 
 | Layer | File | Function | What it does |
 |---|---|---|---|
+| Frontend | `src/pages/AuthPage.jsx` | `submit()` | Reads the form, checks it, calls the API, shows errors |
+| Frontend | `src/utils/validate.js` | `validateSignup()` | Same rules as SignupRequest, checked in the browser first |
+| Frontend | `src/api/auth.js` | `authApi.signup()` | Sends POST /api/auth/signup |
+| Frontend | `src/api/client.js` | `api()` | fetch + JSON; turns error replies into `ApiError` |
+| Frontend | `src/useAuth.js` | `signIn()` | Saves the token, stores the user, shows the home screen |
 | Security | `security/JwtAuthFilter.java` | `doFilterInternal()` | No token here; signup is public |
 | Controller | `controller/AuthController.java` | `signup()` | Checks input with @Valid, calls the service |
 | DTO | `dto/SignupRequest.java` | (record) | Shape and rules of the input |
@@ -101,18 +112,25 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    A[React login page] -->|POST email, password| B[AuthController.login]
+    P[AuthPage.submit] -->|validateLogin ok| Q[authApi.login]
+    Q --> R[client.js api: fetch]
+    R -->|POST email, password| B[AuthController.login]
     B --> C[AuthService.login]
     C -->|findByEmail| D[UserRepository]
     D -->|SELECT| E[(users table)]
     C -->|BCrypt matches?| F[PasswordEncoder]
     F -->|no| X[401 Invalid email or password]
+    X -->|ApiError| P2[AuthPage: red box at top]
     F -->|yes| G[JwtService.createToken]
-    G --> B -->|token + user| A
+    G --> B -->|token + user| R
+    R --> S[useAuth.signIn: save token]
 ```
 
 | Layer | File | Function | What it does |
 |---|---|---|---|
+| Frontend | `src/pages/AuthPage.jsx` | `submit()`, `showServerError()` | Calls login; 401 shows the red box |
+| Frontend | `src/api/auth.js` | `authApi.login()` | Sends POST /api/auth/login |
+| Frontend | `src/useAuth.js` | `signIn()` | Saves the token in localStorage |
 | Controller | `controller/AuthController.java` | `login()` | Checks input, calls the service |
 | Service | `service/AuthService.java` | `login()` | Finds user, compares password, same 401 for both mistakes |
 | Repository | `repository/UserRepository.java` | `findByEmail()` | Gets the user row |
@@ -122,20 +140,27 @@ flowchart LR
 
 ## GET /api/auth/me — done ✅ (helper, not in contract)
 **What it does**: returns the logged-in user. Shows how a protected API works.
+The frontend calls it **when the page loads**, to check the saved token is still good.
 
 ```mermaid
 flowchart LR
-    A[React app] -->|Authorization: Bearer token| B[JwtAuthFilter]
+    L[Page load: useAuth useEffect] -->|token in localStorage?| M[authApi.me]
+    M --> A[client.js: adds Bearer token]
+    A -->|Authorization: Bearer token| B[JwtAuthFilter]
     B -->|parseToken| C[JwtService]
     C -->|bad/expired| X[401]
     C -->|valid: id, email, role| D[AuthController.me]
     D --> E[AuthService.me]
     E -->|findById| F[UserRepository] --> G[(users table)]
     E --> D -->|user| A
+    A --> N[status signedIn: HomePage]
+    X -->|ApiError| O[clear token: login screen]
 ```
 
 | Layer | File | Function | What it does |
 |---|---|---|---|
+| Frontend | `src/useAuth.js` | `useEffect` on load | If a token is saved, calls /me; bad token → delete it |
+| Frontend | `src/api/client.js` | `api()` | Adds `Authorization: Bearer <token>` |
 | Security | `config/SecurityConfig.java` | `securityFilterChain()` | Says /me needs a token |
 | Security | `security/JwtAuthFilter.java` | `doFilterInternal()` | Reads and checks the token |
 | Security | `security/JwtService.java` | `parseToken()` | Checks signature and expiry |
