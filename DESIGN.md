@@ -9,6 +9,16 @@ the next over will make, chat with other fans, and ask questions like
 There is no real match. We build a small "fake bowler" (the simulator) that
 plays a match called `demo` forever, one ball every 3 seconds.
 
+## The app's look (frontend)
+- A **website** made with React + Vite, built for phones first, works on laptops too.
+- **Light cricket theme**: green outfield stripes at the top, a dark green scoreboard,
+  red leather ball for the logo, soft white page. Colours live in `styles/theme.css`.
+- Screens:
+  - **Login / Sign up** ✅ (built in feature 3, talks to the real auth APIs)
+  - **Live match centre**: scoreboard, this over on a pitch strip, ball-by-ball commentary
+  - **Predict + Leaderboard**, **Fan chat**, **Ask the match**
+- Every screen shows a loading, an empty and an error state (rule M7).
+
 ## How one ball reaches every fan
 1. The **simulator** makes a ball. Example: "Kohli hits a four."
 2. The **ball service** gives it a number (1, 2, 3...), saves it, and updates the score.
@@ -97,3 +107,5 @@ One server holding all the live connections. We fix it in this order:
 - **Java 17**: stable and what I know.
 - **Flyway for tables**: every table change is a numbered SQL file, same everywhere.
 - **Nickname + ready-made avatars**: fun for fans, no photo uploads to worry about.
+- **React + Vite, plain CSS**: simple to read and fast to start; no extra UI library to learn.
+- **Token in localStorage**: refresh keeps you logged in; we check it with `/api/auth/me` on load.

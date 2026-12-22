@@ -186,6 +186,49 @@ would be my next step."
 "The database itself has a rule: one guess per fan per over. Even if two requests
 come at the same moment, the second one is rejected."
 
+### Frontend: "How does your login screen talk to the backend?"
+```mermaid
+flowchart LR
+    A[AuthPage form] --> B[validate.js] --> C[api/auth.js] --> D[api/client.js fetch]
+    D --> E[Spring Boot /api/auth/login]
+    E -->|token + user| F[useAuth: save token]
+    F --> G[Home screen]
+```
+"The page checks the input first, then calls a small API helper. One `client.js` file
+does every fetch: it adds the token and turns error replies into one error type. The
+reply's token is saved, and the app switches to the home screen."
+
+### "Where do you keep the token, and is that safe?"
+"In the browser's localStorage, so a refresh keeps you logged in. The trade-off is that
+a script running on the page could read it. For this project it's fine because we
+don't load other people's scripts. A bigger app could use an httpOnly cookie, which
+JavaScript can't read."
+
+### "How does the page stay logged in after a refresh?"
+"When the app loads, `useAuth` sees a saved token and calls `GET /api/auth/me`. If the
+server says it's valid, we show the home screen. If it's expired or fake, we get 401,
+delete the token and show the login screen."
+
+### "Why check the form in the browser AND in the backend?"
+"The browser check is for speed: the fan sees 'at least 6 characters' at once. The
+backend check is the real protection, because anyone can skip the browser and call
+the API directly with Postman."
+
+### "How do you show errors to the user?"
+"Each backend error has a place. 400 with field errors goes under that input. 401 is a
+red box at the top. 409 'email taken' goes under the email box. If the server is down,
+we say 'Cannot reach the server' instead of a blank screen."
+
+### "How did you handle CORS?"
+"In development, Vite's proxy forwards `/api` from port 5173 to 8080, so the browser
+thinks it's the same site and there's no CORS. In production we'll serve both from one
+domain or allow only `FRONTEND_URL` on the backend." (planned for deploy)
+
+### "How is your UI accessible?"
+"Every input has a real label, errors are linked to the input so screen readers read
+them, the avatar picker works like radio buttons, buttons are at least 44 px tall, and
+inputs are 16 px so iPhones don't zoom in."
+
 ---
 
 ## My doubts list

@@ -7,7 +7,21 @@
 ```
 Krikbuzz app/
 ├── CLAUDE.md, DESIGN.md, LEARNING.md, WALKTHROUGH.md, API_FLOW.md   (docs)
-├── Krikbuzz-frontend/   React app (comes later)
+├── Krikbuzz-frontend/   React app (Vite)
+│   ├── package.json     Libraries + scripts (npm run dev / build)
+│   ├── vite.config.js   Dev server; sends /api and /ws to the backend on 8080
+│   ├── index.html       The one HTML page; React fills <div id="root">
+│   └── src/
+│       ├── main.jsx         Starting point: puts <App/> on the page
+│       ├── App.jsx          Picks the screen: login, home or guest
+│       ├── useAuth.js       Who is logged in; saves/clears the token
+│       ├── api/client.js    fetch helper: adds Bearer token, reads errors
+│       ├── api/auth.js      signup(), login(), me()
+│       ├── pages/AuthPage.jsx   Log in / Sign up form
+│       ├── pages/HomePage.jsx   "Hi, name" card after login (Live screen later)
+│       ├── components/      Header, TextField, AvatarPicker, Icons
+│       ├── utils/validate.js    Same input rules as the backend
+│       └── styles/          theme.css (colours) + app.css (layout)
 └── Krikbuzz-backend/
     ├── pom.xml          Maven file: Java version + libraries
     ├── .env.dev         My local secrets (NOT in git)
@@ -248,6 +262,70 @@ frontend will show an icon or emoji for each. No image upload.
 - Forgetting to keep `/api/health` public → the judges get 401.
 - Editing `V1__create_users_table.sql` after it ran → Flyway error. Add `V2__...` instead.
 - Returning the `User` entity directly → the password hash would leak. Always use `UserDto`.
+
+## Feature 3: Login and Sign up screens (frontend) ✅
+
+### What it does
+The first React screens, in the light cricket theme. A fan can sign up (name, email,
+password, optional nickname and avatar), log in, see their profile, log out, or
+continue as a guest. It talks to the real auth APIs from Feature 2.
+
+### Big ideas in simple words
+- **Component** = a function that returns a piece of screen. `TextField` draws one input,
+  `AuthPage` puts many pieces together.
+- **Props** = values a parent gives a child. `App` gives `onSignedIn` to `AuthPage`.
+- **State** (`useState`) = a value that redraws the screen when it changes. The form
+  values, the errors and "is it loading" are state.
+- **Hook** (`useAuth`) = a reusable function holding state. It keeps the logged-in user
+  for the whole app.
+- **Token in localStorage**: after login we save the token in the browser, so a page
+  refresh keeps you logged in. On load we call `GET /api/auth/me` to check it is still
+  valid; if not, we delete it. (Trade-off: a script on the page could read localStorage.
+  Fine for this project; big apps often use httpOnly cookies.)
+- **Check twice**: `validate.js` checks input in the browser (fast feedback), and the
+  backend checks again with `@Valid` (the real protection, the browser can be faked).
+- **Vite proxy**: the browser calls `/api/...` on port 5173 and Vite passes it to 8080.
+  So no CORS setup is needed while developing.
+
+### Flow: sign up
+```mermaid
+flowchart LR
+  A[AuthPage form] -->|validateSignup ok| B[authApi.signup]
+  B --> C[api client: fetch POST /api/auth/signup]
+  C --> D[Backend AuthController.signup]
+  D -->|token + user| E[useAuth.signIn]
+  E -->|save token| F[localStorage]
+  E --> G[HomePage shows Hi, name]
+```
+
+### How each error is shown
+| Backend reply | Where the fan sees it |
+|---|---|
+| 400 with `fields` | Red text under that input |
+| 401 Invalid email or password | Red box at the top of the form |
+| 409 Email / Nickname taken | Red text under email or nickname |
+| Server down | Red box: "Cannot reach the server" |
+
+### Accessibility (rule M7)
+- Every input has a real `<label>`. Errors are linked with `aria-describedby`.
+- Avatars work like radio buttons for screen readers. Buttons are at least 44 px tall.
+- Inputs use font size 16 px, so iPhones don't zoom in when you tap them.
+
+### Try it yourself
+```
+# terminal 1: start the backend (IntelliJ run, port 8080)
+# terminal 2:
+cd Krikbuzz-frontend
+npm install
+npm run dev
+```
+Open http://localhost:5173, sign up, refresh the page (you stay logged in), log out.
+Log in with the admin email from `.env.dev` to see the ADMIN badge.
+
+### Common mistakes
+- Backend not running → "Cannot reach the server".
+- Changing colours inside components → change them in `styles/theme.css` instead.
+- Committing `node_modules/` or `dist/` → both are in `.gitignore`.
 
 ## Next features (filled in as we build)
 2. Matches, balls, scoreboard
