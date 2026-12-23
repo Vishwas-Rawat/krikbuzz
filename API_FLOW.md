@@ -24,7 +24,7 @@
 | GET /api/matches/:id/leaderboard | Predictions | planned |
 | POST /api/matches/:id/chat | Chat | planned |
 | POST /api/matches/:id/ask | AI | planned |
-| POST /api/matches/:id/simulate | Simulator | planned |
+| POST /api/matches/:id/simulate | Simulator | done ✅ |
 
 ---
 
@@ -192,7 +192,7 @@ flowchart LR
 | Controller | `controller/MatchController.java` | `list()` | Wraps the list as `{ "matches": [...] }` |
 | Service | `service/MatchService.java` | `listMatches()`, `toDto()` | Loads matches, their balls and last seq |
 | Repository | `repository/BallRepository.java` | `findByMatchIdAndGameNoOrderBySeqAsc()`, `findTopByMatchIdOrderBySeqDesc()` | Balls of the current game; newest ball |
-| Logic | `service/ScoreCalculator.java` | `score()` | Legal balls only for overs; run rate 2 decimals |
+| Logic | `util/ScoreCalculator.java` | `score()` | Legal balls only for overs; run rate 2 decimals |
 | DTO | `dto/MatchDto.java`, `dto/ScoreboardDto.java` | (records) | The JSON shape; `MatchService.toDto()` fills it |
 
 `GET /api/matches/:id` is the same path for one match (`MatchController.get()` →
@@ -224,3 +224,33 @@ flowchart LR
 
 **How balls get in (used by the simulator next):** `BallService.addBall()` →
 `MatchRepository.findByIdForUpdate()` (locks the match row) → last seq + 1 → save.
+
+---
+
+## POST /api/matches/:id/simulate — done ✅ (ADMIN only)
+**What it does**: admin controls the simulator. Body optional: `{"action": "start" | "stop" | "reset" | "step"}`, no body = `step`.
+Reply: `{ "action": "step", "running": true, "gameNo": 3, "ball": { "type": "ball", "seq": 215, ... } }`
+
+```mermaid
+flowchart LR
+    A[Admin] -->|POST simulate + Bearer token| B[JwtAuthFilter]
+    B -->|no token| X1[401]
+    B --> C[MatchController.simulate]
+    C -->|"@PreAuthorize ADMIN"| X2[403 for a fan]
+    C --> D[SimulatorService.handle]
+    D -->|step| E[BallSimulator.playNextBall]
+    D -->|reset| F[BallSimulator.startNewGame]
+    D -->|start / stop| G[SimulatorControl]
+    E --> H[GameState.next] --> I[BallService.addBall] --> J[(balls)]
+```
+
+| Layer | File | Function | What it does |
+|---|---|---|---|
+| Controller | `controller/MatchController.java` | `simulate()` | `@PreAuthorize("hasRole('ADMIN')")`, body optional |
+| Service | `service/SimulatorService.java` | `handle()` | Picks the action; 404 bad match, 400 bad action |
+| Logic | `service/BallSimulator.java` | `playNextBall()`, `startNewGame()` | Locks the match, makes a random ball, new game when over |
+| Logic | `util/GameState.java` | `next()` | Innings, over and striker from the saved balls |
+| Switch | `component/SimulatorControl.java` | `start()`, `stop()` | On/off for the timer |
+
+**The automatic part (no API):** `component/SimulatorScheduler.tick()` runs every 2.5 s →
+`BallSimulator.playNextBall("demo")`, same path as `step`.

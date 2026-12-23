@@ -1,4 +1,4 @@
-package com.krikbuzz.service;
+package com.krikbuzz.util;
 
 import com.krikbuzz.dto.ScoreboardDto;
 import com.krikbuzz.entity.Ball;

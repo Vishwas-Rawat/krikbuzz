@@ -9,6 +9,7 @@ import com.krikbuzz.entity.User;
 import com.krikbuzz.exception.ApiException;
 import com.krikbuzz.repository.UserRepository;
 import com.krikbuzz.security.JwtService;
+import com.krikbuzz.util.AvatarOptions;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;

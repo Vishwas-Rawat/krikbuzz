@@ -1,4 +1,4 @@
-package com.krikbuzz.service;
+package com.krikbuzz.util;
 
 import java.util.Set;
 
