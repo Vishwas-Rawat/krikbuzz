@@ -211,6 +211,20 @@ copied by mistake, and adding a field means changing one method."
 update a ball row. `UNIQUE (ball_id)` means one line per ball, and `source` shows if the
 AI wrote it or my template did, so I can see how often the AI failed."
 
+### "How does your simulator work, and what if the server restarts?"
+"A Spring `@Scheduled` job plays one ball every 2.5 seconds. It doesn't keep the game in
+memory: each time, it reads this game's balls from the database and works out the innings,
+over and who is on strike. So after a restart it simply carries on. When a game ends,
+`game_no` goes up but seq keeps counting."
+
+### "Why are the scheduler and the ball maker two classes?"
+"`@Transactional` works through a Spring proxy. If a method calls another method in the same
+class, the proxy is skipped and there's no transaction. So the timer calls a separate bean."
+
+### "How is the simulate API protected?"
+"`@PreAuthorize("hasRole('ADMIN')")`. No token gives 401, a fan's token gives 403, and the
+role comes from the signed token, so a fan can't fake it."
+
 ### "Why is the match id a string?"
 "The judges' tests call the match `demo` in the URL, so the id has to be text we choose."
 

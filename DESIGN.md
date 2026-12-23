@@ -6,7 +6,7 @@ They see the score change ball by ball, read AI commentary, guess how many runs
 the next over will make, chat with other fans, and ask questions like
 "Who is the top scorer?"
 
-There is no real match. We build a small "fake bowler" (the simulator) that
+There is no real match. We build a small "fake bowler" (the simulator ✅, feature 5) that
 plays a match called `demo` forever, one ball every 3 seconds.
 
 ## The app's look (frontend)

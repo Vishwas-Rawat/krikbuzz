@@ -28,9 +28,13 @@ Krikbuzz app/
     └── src/
         ├── main/java/com/krikbuzz/
         │   ├── KrikbuzzApplication.java   Starting point (main method)
+        │   ├── component/                 Helper beans that are not services
+        │   │   ├── SimulatorScheduler.java  Every 2.5 s: play a ball in "demo"
+        │   │   └── SimulatorControl.java    On/off switch for the simulator
         │   ├── config/
         │   │   ├── SecurityConfig.java    Which APIs are public, which need a token
-        │   │   └── AdminSeeder.java       Creates the admin account at startup
+        │   │   ├── AdminSeeder.java       Creates the admin account at startup
+        │   │   └── SchedulingConfig.java  Turns on @Scheduled (the simulator timer)
         │   ├── controller/
         │   │   ├── HealthController.java  GET /api/health
         │   │   ├── AuthController.java    signup, login, me
@@ -60,12 +64,17 @@ Krikbuzz app/
         │   │   ├── JwtService.java        Makes and checks tokens
         │   │   ├── JwtAuthFilter.java     Reads the token on every request
         │   │   └── AuthUser.java          "Who is calling" (id, email, role)
-        │   └── service/
-        │       ├── AuthService.java       Signup and login logic
+        │   ├── service/
+        │   │   ├── AuthService.java       Signup and login logic
+        │   │   ├── MatchService.java      Matches + their live score
+        │   │   ├── BallService.java       Save a ball with the next seq; balls since
+        │   │   ├── BallSimulator.java     Makes one random ball and saves it
+        │   │   └── SimulatorService.java  Admin actions: start, stop, reset, step
+        │   └── util/                      Plain helper classes (no Spring annotation)
         │       ├── AvatarOptions.java     The list of allowed avatars
-        │       ├── MatchService.java      Matches + their live score
-        │       ├── BallService.java       Save a ball with the next seq; balls since
-        │       └── ScoreCalculator.java   Score maths: runs, wickets, overs, run rate
+        │       ├── ScoreCalculator.java   Score maths: runs, wickets, overs, run rate
+        │       ├── GameState.java         Where the next ball goes (innings, over, batter)
+        │       └── Squads.java            India and Australia squads (real names, simulated match)
         ├── main/resources/
         │   ├── application.properties      Common settings (DB, JWT, admin)
         │   ├── application-dev.properties  Laptop settings
@@ -73,7 +82,8 @@ Krikbuzz app/
         │   └── db/migration/
         │       ├── V1__create_users_table.sql  SQL that creates the users table
         │       ├── V2__create_matches_and_balls.sql  matches + balls tables, demo match
-        │       └── V3__create_commentary_table.sql   commentary table
+        │       ├── V3__create_commentary_table.sql   commentary table
+        │       └── V4__rename_demo_teams.sql   demo match = India vs Australia
         ├── test/java/com/krikbuzz/        Tests (unit + contract)
         └── test/resources/
             └── application-test.properties  Tests use a fake in-memory database
@@ -371,7 +381,7 @@ Rule: `UNIQUE (match_id, seq)`, so the same number can never appear twice.
 - Why a separate table: the ball is saved and sent to fans first; the line comes a
   moment later. So a ball row is never changed.
 - **FALLBACK**: if the AI fails, is too slow (about 2 s) or writes a number that isn't in
-  the ball, we use a template filled from the ball data, e.g. "FOUR! R. Mehta hits A. Verma
+  the ball, we use a template filled from the ball data, e.g. "FOUR! Virat Kohli hits Pat Cummins
   for four." `source` remembers which one was used.
 
 ### Big ideas in simple words
@@ -404,10 +414,15 @@ flowchart LR
 GET /api/matches/demo/balls?since=1
 { "balls": [ { "type": "ball", "seq": 2, "matchId": "demo", "gameNo": 1,
                "innings": 1, "over": 1, "runs": 4, "extra": null, "wicket": false,
-               "batter": "R. Mehta", "bowler": "A. Verma", "createdAt": "..." } ] }
+               "batter": "Rohit Sharma", "bowler": "Pat Cummins", "createdAt": "..." } ] }
 ```
 `GET /api/matches` gives `{ "matches": [ { "id": "demo", ..., "lastSeq": 3,
 "score": { "runs": 5, "wickets": 1, "overs": "0.2", "runRate": 15.0, ... } } ] }`
+
+### Folder rule
+`service/` holds only `@Service` classes. Plain helper classes with no Spring annotation
+(ScoreCalculator, GameState, Squads, AvatarOptions) live in `util/`. Small `@Component`
+beans (the simulator timer and switch) live in `component/`.
 
 ### How a database row becomes JSON
 DTOs are plain records (just the shape). The service copies the fields with a small
@@ -415,7 +430,7 @@ method: `AuthService.toUserDto()`, `BallService.toBallDto()`, `MatchService.toDt
 Lists use a normal `for` loop: make an empty list, add one DTO per row.
 
 ### Key code to read
-- `service/ScoreCalculator.java`: `score()` (the M2 rules)
+- `util/ScoreCalculator.java`: `score()` (the M2 rules)
 - `service/BallService.java`: `addBall()` and `ballsSince()`
 - `repository/BallRepository.java`: method names that become SQL
 
@@ -424,8 +439,65 @@ Lists use a normal `for` loop: make an empty list, add one DTO per row.
 - Resetting seq for a new game → reconnecting fans miss balls. Use `game_no` instead.
 - Editing V1 or V2 after they ran → Flyway error. Always add a new V3 file.
 
+## Feature 5: Ball simulator ✅
+
+### What it does
+Plays the `demo` match forever: one random but realistic ball every 2.5 seconds
+(contract: at least one every 3 s). 5 overs per innings, 2 innings, then a new game
+starts by itself. The admin can control it with `POST /api/matches/:id/simulate`.
+
+### The loop
+```mermaid
+flowchart LR
+  A[SimulatorScheduler.tick every 2.5 s] -->|switch on?| B[BallSimulator.playNextBall]
+  B -->|lock match row| C[(matches)]
+  B -->|balls of this game| D[GameState.next]
+  D -->|innings, over, batter| E[randomBall]
+  D -->|game over| F[match.startNextGame: game_no + 1]
+  F --> E
+  E --> G[BallService.addBall: seq = last + 1]
+  G --> H[(balls)]
+```
+
+### Big ideas in simple words
+- **`@Scheduled(fixedDelay)`**: Spring runs `tick()` again 2.5 s after the last one
+  finished. `@EnableScheduling` in `SchedulingConfig` turns this on.
+- **State comes from the database, not memory.** `GameState.next()` looks at the saved
+  balls of this game: how many legal balls, wickets, who is on strike. So after an app
+  restart it carries on from the right over and batter.
+- **Innings ends** at 5 overs (30 legal balls), 10 wickets, or when innings 2 passes
+  innings 1's score. After innings 2 → new game: `game_no + 1`, **seq keeps going**.
+- **Who is on strike**: 1 or 3 runs → batters swap ends. End of over → swap. Wicket →
+  next batter in the order comes in.
+- **Random but realistic**: out of 100 → dot 34, single 30, two 10, three 2, four 10,
+  six 4, wicket 5, wide 3, no-ball 2.
+- **One transaction + row lock** for the whole ball, so the scheduler and an admin
+  "step" at the same moment can't both make ball 41.
+- **Teams**: the demo is India vs Australia with real squad names (`Squads.java`), but every
+  ball is random: it is a simulated match. Migration V4 renamed the demo teams.
+- **Never crash the timer**: `tick()` catches errors and logs them; the next tick tries again.
+- **Tests turn it off** (`app.simulator.enabled=false`) so each test controls its own balls.
+
+### Admin API: POST /api/matches/:id/simulate (ADMIN only)
+| Body | What happens |
+|---|---|
+| none or `{"action":"step"}` | Plays one ball now, returns it |
+| `{"action":"stop"}` | Automatic balls stop |
+| `{"action":"start"}` | Automatic balls start again |
+| `{"action":"reset"}` | Next ball starts a new game (score 0). Old balls are kept |
+| anything else | 400 |
+No token → 401. Fan token → 403 (`@PreAuthorize("hasRole('ADMIN')")`).
+
+### Settings (application.properties)
+`app.simulator.enabled=true`, `app.simulator.interval-ms=2500`, `app.simulator.initial-delay-ms=3000`
+
+### Common mistakes
+- Calling a `@Transactional` method from inside the same class → Spring skips the
+  transaction. That's why the timer (`SimulatorScheduler`) and the ball maker
+  (`BallSimulator`) are separate classes.
+- Deleting old balls on reset → replay breaks for fans with an old `since`.
+
 ## Next features (filled in as we build)
-3. Simulator + replay
 4. WebSocket hub
 5. Predictions + leaderboard
 6. Chat + moderation
