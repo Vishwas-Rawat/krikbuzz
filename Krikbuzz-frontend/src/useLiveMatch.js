@@ -1,0 +1,109 @@
+import { useEffect, useRef, useState } from 'react';
+import { matchesApi } from './api/matches';
+import { wsUrl } from './config';
+import { applyBall } from './utils/score';
+
+const RECENT = 60;    // balls to load when the page opens
+const KEEP = 120;     // balls kept in memory (older ones drop off, so the list never grows forever)
+const MAX_WAIT = 10000;
+
+// Live match data for one match.
+// 1. GET the match (score + lastSeq) and the last few balls.
+// 2. Open the WebSocket with since = the newest seq we have.
+// 3. Each new ball updates the score and goes on top of the list.
+// 4. If the socket drops, wait (1 s, 2 s, 4 s ... max 10 s) and reconnect with the same since,
+//    so the server replays only what we missed.
+// status: "loading" | "live" | "reconnecting" | "error"
+export function useLiveMatch(matchId) {
+  const [match, setMatch] = useState(null);
+  const [score, setScore] = useState(null);
+  const [balls, setBalls] = useState([]); // newest first
+  const [status, setStatus] = useState('loading');
+  const [reloadKey, setReloadKey] = useState(0);
+  const lastSeq = useRef(0);
+
+  useEffect(() => {
+    let stopped = false; // true after the page closes, so nothing runs late
+    let socket = null;
+    let timer = null;
+    let tries = 0;
+
+    function addBall(ball) {
+      // Never show a ball twice (replay after reconnect can resend one)
+      if (ball.seq <= lastSeq.current) return;
+      lastSeq.current = ball.seq;
+      setScore((s) => applyBall(s, ball));
+      setBalls((list) => [ball, ...list].slice(0, KEEP));
+    }
+
+    function connect() {
+      if (stopped) return;
+      socket = new WebSocket(wsUrl(`/ws?matchId=${encodeURIComponent(matchId)}&since=${lastSeq.current}`));
+
+      socket.onopen = () => {
+        tries = 0;
+        setStatus('live');
+      };
+
+      socket.onmessage = (e) => {
+        let msg;
+        try {
+          msg = JSON.parse(e.data);
+        } catch {
+          return; // not JSON, ignore
+        }
+        if (msg.type === 'ball') addBall(msg);
+      };
+
+      socket.onclose = (e) => {
+        if (stopped) return;
+        if (e.code === 1008) {
+          // POLICY_VIOLATION from our server = unknown match. Retrying won't help.
+          setStatus('error');
+          return;
+        }
+        setStatus('reconnecting');
+        const wait = Math.min(MAX_WAIT, 1000 * 2 ** tries);
+        tries++;
+        timer = setTimeout(connect, wait);
+      };
+    }
+
+    async function start() {
+      setStatus('loading');
+      try {
+        const m = await matchesApi.get(matchId);
+        const reply = await matchesApi.balls(matchId, Math.max(0, m.lastSeq - RECENT));
+        if (stopped) return;
+
+        // Balls saved between the two calls are newer than m.score: add them to it
+        let s = m.score;
+        for (const ball of reply.balls) {
+          if (ball.seq > m.lastSeq) s = applyBall(s, ball);
+        }
+
+        const newestFirst = [];
+        for (let i = reply.balls.length - 1; i >= 0; i--) newestFirst.push(reply.balls[i]);
+
+        lastSeq.current = newestFirst.length > 0 ? newestFirst[0].seq : m.lastSeq;
+        setMatch(m);
+        setScore(s);
+        setBalls(newestFirst);
+        connect();
+      } catch {
+        if (!stopped) setStatus('error');
+      }
+    }
+
+    start();
+
+    // Page closed (or matchId changed): stop the timer and close the socket
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      if (socket) socket.close();
+    };
+  }, [matchId, reloadKey]);
+
+  return { match, score, balls, status, retry: () => setReloadKey((k) => k + 1) };
+}
