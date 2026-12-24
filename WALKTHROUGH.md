@@ -5,7 +5,7 @@
 
 ---
 
-## Question 1: "How does a fan get the balls they missed?" (REST part done ✅, WebSocket planned)
+## Question 1: "How does a fan get the balls they missed?" (done ✅)
 
 **The idea in one line:** every ball has a number, and the phone asks for
 "everything after my last number".
@@ -186,6 +186,19 @@ stored scrambled, never as plain text."
 ### "Why Java 17?"
 "It's stable and it's what I know best. To handle many more users later, Java 21
 would be my next step."
+
+**WebSocket part (built):** "On connect I first add the fan to the hub, so new balls
+wait in their queue. Then I send the missed balls from the database, then the queue.
+Each fan remembers the last seq sent and only sends bigger ones, so no gaps, no repeats."
+
+### "How does a new ball reach 1,000 fans within a second?"
+"When a ball is saved, BallService publishes an event. After the database commit, the hub
+turns the ball into JSON once and sends the same message to every fan. A slow fan is
+dropped after 5 seconds instead of slowing everyone; they reconnect with since and lose nothing."
+
+### "Why send only after the commit?"
+"If I sent before commit and the fan reconnected, the ball might not be in the database
+yet, so replay would miss it. After commit, the database and the live feed always agree."
 
 ### "Why don't you store the score in the matches table?"
 "The balls are the truth. The score is just their total, so I calculate it from the balls.
