@@ -30,11 +30,15 @@ Krikbuzz app/
         │   ├── KrikbuzzApplication.java   Starting point (main method)
         │   ├── component/                 Helper beans that are not services
         │   │   ├── SimulatorScheduler.java  Every 2.5 s: play a ball in "demo"
-        │   │   └── SimulatorControl.java    On/off switch for the simulator
+        │   │   ├── SimulatorControl.java    On/off switch for the simulator
+        │   │   ├── MatchSocketHandler.java  /ws: a fan connects, gets missed balls, then live
+        │   │   ├── MatchSocketHub.java      List of fans per match; sends each new ball to all
+        │   │   └── FanConnection.java       One fan: last seq sent, waiting queue during catch-up
         │   ├── config/
         │   │   ├── SecurityConfig.java    Which APIs are public, which need a token
         │   │   ├── AdminSeeder.java       Creates the admin account at startup
-        │   │   └── SchedulingConfig.java  Turns on @Scheduled (the simulator timer)
+        │   │   ├── SchedulingConfig.java  Turns on @Scheduled (the simulator timer)
+        │   │   └── WebSocketConfig.java   Turns on WebSocket at /ws
         │   ├── controller/
         │   │   ├── HealthController.java  GET /api/health
         │   │   ├── AuthController.java    signup, login, me
@@ -43,7 +47,8 @@ Krikbuzz app/
         │   │   ├── SignupRequest.java, LoginRequest.java
         │   │   ├── AuthResponse.java, UserDto.java
         │   │   ├── MatchDto.java, MatchesResponse.java, ScoreboardDto.java
-        │   │   └── BallDto.java, BallsResponse.java, NewBall.java
+        │   │   ├── BallDto.java, BallsResponse.java, NewBall.java
+        │   │   └── BallSavedEvent.java    "A ball was saved" message for the WebSocket hub
         │   ├── entity/
         │   │   ├── User.java              One row of the users table
         │   │   ├── Role.java              FAN or ADMIN
@@ -497,8 +502,61 @@ No token → 401. Fan token → 403 (`@PreAuthorize("hasRole('ADMIN')")`).
   (`BallSimulator`) are separate classes.
 - Deleting old balls on reset → replay breaks for fans with an old `since`.
 
+## Feature 6: WebSocket live feed + replay ✅
+
+### What it does
+`ws://host/ws?matchId=demo&since=40`: the fan first gets every missed ball (41, 42…) in
+order, then every new ball live, within 1 second (rule M3). No token: watching is public.
+No `since` = live balls only.
+
+### The flow
+```mermaid
+sequenceDiagram
+  participant Fan
+  participant Handler as MatchSocketHandler
+  participant Hub as MatchSocketHub
+  participant DB as balls table
+  Fan->>Handler: connect /ws?matchId=demo&since=40
+  Handler->>Hub: join (live balls now wait in the fan's queue)
+  Handler->>DB: balls with seq > 40
+  Handler->>Fan: 41, 42, 43 (missed)
+  Handler->>Fan: balls that waited in the queue
+  Note over Fan,Hub: now live
+  Hub->>Fan: 44 (as soon as it is saved)
+```
+
+### How a new ball reaches every fan
+`BallService.addBall()` saves the ball and publishes `BallSavedEvent` →
+`MatchSocketHub.onBallSaved()` runs **after the transaction commits** (`@TransactionalEventListener`)
+→ makes the JSON **once** → sends the same message to every fan of that match.
+
+### Big ideas in simple words
+- **Join first, then catch up.** If we read the database first and joined later, a ball
+  saved in between would be lost. So the fan joins first; live balls wait in a queue.
+- **No duplicates, always in order.** `FanConnection` remembers the last seq it sent and
+  only sends a bigger one.
+- **After commit.** A fan never gets a ball that isn't in the database yet, so a reconnect
+  with `since` always finds it.
+- **Slow fans are dropped, not waited for.** `ConcurrentWebSocketSessionDecorator`: a fan
+  that can't take messages for 5 s (or has 512 KB waiting) is closed. They reconnect with
+  `since` and lose nothing. One slow phone never slows the others.
+- **Serialize once.** 1,000 fans = 1 JSON string, not 1,000.
+- **Thread-safe.** Fans join on web threads, balls arrive on the simulator thread:
+  `ConcurrentHashMap` + `synchronized` methods in `FanConnection`.
+
+### Try it yourself
+In the browser console (F12):
+```js
+const ws = new WebSocket("ws://localhost:8080/ws?matchId=demo&since=0");
+ws.onmessage = e => console.log(JSON.parse(e.data));
+```
+Close it, note the last seq, open again with `since=<that seq>`: you get only what you missed.
+
+### Common mistakes
+- Sending from two threads to one raw `WebSocketSession` → errors. Always use the decorator.
+- Sending inside the transaction → a fan may get a ball, reconnect, and not find it.
+
 ## Next features (filled in as we build)
-4. WebSocket hub
 5. Predictions + leaderboard
 6. Chat + moderation
 7. AI commentary + ask

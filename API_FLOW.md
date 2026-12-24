@@ -19,7 +19,7 @@
 | GET /api/matches | Matches | done ✅ |
 | GET /api/matches/:id | Matches (helper) | done ✅ |
 | GET /api/matches/:id/balls?since= | Live feed | done ✅ |
-| WebSocket /ws?matchId=&since= | Realtime | planned |
+| WebSocket /ws?matchId=&since= | Realtime | done ✅ |
 | POST /api/matches/:id/predictions | Predictions | planned |
 | GET /api/matches/:id/leaderboard | Predictions | planned |
 | POST /api/matches/:id/chat | Chat | planned |
@@ -254,3 +254,31 @@ flowchart LR
 
 **The automatic part (no API):** `component/SimulatorScheduler.tick()` runs every 2.5 s →
 `BallSimulator.playNextBall("demo")`, same path as `step`.
+
+---
+
+## WebSocket /ws?matchId=&lt;id&gt;&since=&lt;seq&gt; — done ✅
+**What it does**: missed balls first (seq > since, in order), then live balls. Public, no token.
+Each message is one ball: `{ "type": "ball", "seq": 41, "matchId": "demo", ... }`.
+Wrong matchId → closed (1008). since not a number → closed (1003). No since → live only.
+
+```mermaid
+flowchart LR
+    A[Fan] -->|connect /ws?matchId=demo&since=40| B[WebSocketConfig: /ws]
+    B --> C[MatchSocketHandler.afterConnectionEstablished]
+    C -->|1 join| D[MatchSocketHub.join]
+    C -->|2 missed| E[BallService.ballsSince] --> F[(balls)]
+    C -->|3| G[FanConnection.finishCatchUp]
+    H[BallService.addBall] -->|BallSavedEvent| I[MatchSocketHub.onBallSaved after commit]
+    I -->|same JSON to all| J[FanConnection.sendLive] --> A
+```
+
+| Layer | File | Function | What it does |
+|---|---|---|---|
+| Config | `config/WebSocketConfig.java` | `registerWebSocketHandlers()` | Plain WebSocket at /ws, any origin |
+| Security | `config/SecurityConfig.java` | `securityFilterChain()` | `/ws` is public |
+| Handler | `component/MatchSocketHandler.java` | `afterConnectionEstablished()` | Checks query, joins hub, sends missed, goes live |
+| Handler | `component/MatchSocketHandler.java` | `afterConnectionClosed()` | Removes the fan |
+| Hub | `component/MatchSocketHub.java` | `onBallSaved()` | After commit: JSON once, send to every fan |
+| Fan | `component/FanConnection.java` | `sendMissed()`, `sendLive()`, `finishCatchUp()` | Queue during catch-up; only seq > last sent |
+| Service | `service/BallService.java` | `addBall()` | Saves the ball, publishes `BallSavedEvent` |
