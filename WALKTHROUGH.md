@@ -288,6 +288,91 @@ domain or allow only `FRONTEND_URL` on the backend." (planned for deploy)
 them, the avatar picker works like radio buttons, buttons are at least 44 px tall, and
 inputs are 16 px so iPhones don't zoom in."
 
+### "A fan calls balls?since=0. Won't that send thousands of balls and load the server?"
+"The contract says every ball after `since`, so we keep it exactly. Cutting it to the
+current game could fail the judges' test. Instead we turned on gzip, which makes the
+JSON about 10 times smaller. And normal fans send a recent `since`, so they get only a
+few balls. Only since=0 is big."
+Example: 35,000 balls in a day is about 9 MB of JSON, about 1 MB after gzip.
+
+### "What does gzip do, and when does it work?"
+"It squeezes the response before sending, because JSON repeats a lot of text like
+`"type":"ball"` and player names. Two lines in application.properties turn it on:
+`server.compression.enabled=true` and `mime-types=application/json`.
+It works only when all three are true: the reply is JSON, it is bigger than 2 KB
+(Spring's default, `min-response-size`), and the client says it accepts gzip (browsers
+do this by themselves). Small replies like /api/health go as they are. It does not
+apply to WebSocket messages."
+How I checked: F12, Network tab, response header `Content-Encoding: gzip`.
+
+### "Why not put the balls in Redis to make since=0 faster?"
+"Redis makes reading faster, but the real cost is the size of the reply on the network,
+and that stays the same from Redis or Postgres. So gzip fixes the real problem. Redis is
+useful later for something else: pub/sub between two servers, so a ball saved on one
+server reaches fans connected to the other."
+
+### "Do you delete old balls so the table doesn't grow?"
+"No. Rule M2 says every delivery is stored, and replay needs them. The `(match_id, seq)`
+index keeps `seq > ?` queries fast even when the table is big."
+
+### "When the server restarts, does seq start again from 1?"
+"No. seq is not kept in memory. addBall reads the newest ball's seq from the database and
+adds 1. So after a restart, if the last ball was 83, the next one is 84."
+
+### "How did you deploy the backend?"
+```mermaid
+flowchart LR
+    A[GitHub main] --> B[Render: Docker build]
+    B --> C[Maven builds the jar]
+    C --> D[Small Java 17 image runs app.jar]
+    D --> E[Render Postgres, internal network]
+    F[UptimeRobot ping every 5 min] --> D
+```
+"Render builds the backend from the Dockerfile in Krikbuzz-backend, from the main branch.
+It runs in Singapore, close to India. The database is Render's Postgres in the same
+region, reached on the internal network."
+
+### "Why a two-step Dockerfile?"
+"Step 1 uses a Maven image to build the jar. Step 2 copies only the jar into a small
+Java runtime image. So the final image has no Maven and no source code: smaller and
+safer. pom.xml is copied first so Docker can reuse the downloaded libraries when only
+the code changes."
+
+### "How do you make sure secrets don't go into the Docker image?"
+"`.dockerignore` keeps `.env`, `.env.*` and `target` out. `.gitignore` keeps the .env
+files out of GitHub. In production all secrets (DB password, JWT_SECRET, admin login)
+are environment variables on Render, not in code."
+
+### "Why Render and not Railway?"
+"Railway does not sleep but needs a paid plan (my trial was over). Render is free, but
+the free plan sleeps after 15 minutes without traffic: the simulator would stop and the
+first request would take about 50 seconds. So a free monitor (UptimeRobot) calls
+/api/health every 5 minutes and keeps it awake."
+
+### "Why not keep it awake with GitHub Actions?"
+"GitHub's scheduled jobs often run 10 to 20 minutes late, and sometimes skip. Render
+sleeps at 15 minutes, so it could still fall asleep. UptimeRobot pings on time."
+
+### "Where does the app get its port and database on Render?"
+"application.properties reads everything from env variables: `server.port=${PORT:8080}`,
+`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`. Render gives PORT itself.
+`SPRING_PROFILES_ACTIVE=prod` turns on the prod settings."
+
+### "Render gives a postgresql:// URL. Why did you write jdbc:postgresql://?"
+"Java's database driver needs the `jdbc:` form, and no username or password inside it.
+So I split Render's URL: the part after `@` is the host, the end is the database name,
+and the user and password go in their own variables.
+`jdbc:postgresql://<internal host>:5432/<database>`. I used the Internal host, so the
+app talks to the database inside Render's network, faster and not open to the internet."
+
+### "Why a Health Check Path?"
+"Render calls /api/health after each deploy. If it doesn't answer, Render keeps the old
+version running instead of switching to a broken one."
+
+### "Is the free database a risk?"
+"Render's free Postgres runs for 30 days, so it is fine for the contest. For a real app
+I'd use a paid plan or Neon, with backups."
+
 ---
 
 ## My doubts list
