@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { matchesApi } from './api/matches';
+import { predictionsApi } from './api/predictions';
 import { wsUrl } from './config';
 import { applyBall, gameResult } from './utils/score';
 
@@ -20,6 +21,8 @@ export function useLiveMatch(matchId) {
   const [balls, setBalls] = useState([]); // newest first
   const [status, setStatus] = useState('loading');
   const [lastResult, setLastResult] = useState(null); // winner of the previous game
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [boardVersion, setBoardVersion] = useState(0); // goes up when an over is scored
   const [reloadKey, setReloadKey] = useState(0);
   const lastSeq = useRef(0);
   const matchRef = useRef(null); // the match, for working out the winner
@@ -66,6 +69,11 @@ export function useLiveMatch(matchId) {
           return; // not JSON, ignore
         }
         if (msg.type === 'ball') addBall(msg);
+        if (msg.type === 'leaderboard') {
+          // An over was just scored: the server pushes the new board to everyone
+          setLeaderboard(msg.leaderboard);
+          setBoardVersion((v) => v + 1);
+        }
       };
 
       socket.onclose = (e) => {
@@ -104,6 +112,12 @@ export function useLiveMatch(matchId) {
         setMatch(m);
         setScore(s);
         setLastResult(m.lastResult);
+
+        // Leaderboard: nice to have, so a failure here doesn't break the page
+        predictionsApi
+          .leaderboard(matchId)
+          .then((b) => { if (!stopped) setLeaderboard(b.leaderboard); })
+          .catch(() => {});
         setBalls(newestFirst);
         connect();
       } catch {
@@ -121,5 +135,5 @@ export function useLiveMatch(matchId) {
     };
   }, [matchId, reloadKey]);
 
-  return { match, score, balls, status, lastResult, retry: () => setReloadKey((k) => k + 1) };
+  return { match, score, balls, status, lastResult, leaderboard, boardVersion, retry: () => setReloadKey((k) => k + 1) };
 }

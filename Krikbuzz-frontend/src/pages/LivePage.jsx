@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import Scoreboard from '../components/Scoreboard';
 import BallList, { ThisOver } from '../components/BallList';
+import PredictPanel from '../components/PredictPanel';
+import Leaderboard from '../components/Leaderboard';
 import { useLiveMatch } from '../useLiveMatch';
 
 const MATCH_ID = 'demo';
@@ -20,7 +22,7 @@ function short(team) {
 // Phone: scoreboard on top, then a tab bar that sticks to the top while scrolling.
 // Laptop: scoreboard on the left (stays in place), tabs and their content on the right.
 export default function LivePage({ user, onSignOut, onSignIn }) {
-  const { match, score, balls, status, lastResult, retry } = useLiveMatch(MATCH_ID);
+  const { match, score, balls, status, lastResult, leaderboard, boardVersion, retry } = useLiveMatch(MATCH_ID);
   const [tab, setTab] = useState('live');
 
   if (status === 'loading') {
@@ -80,13 +82,17 @@ export default function LivePage({ user, onSignOut, onSignIn }) {
         </div>
 
         <div className={`panel panel-side${tab !== 'live' ? ' is-active' : ''}`}>
-          <div className={tab === 'predict' ? 'side-item is-active' : 'side-item'} role="tabpanel" aria-labelledby="tab-predict">
-            <ComingSoon
-              title="Predict the next over"
-              text="Guess the runs before each over and climb the leaderboard."
+          <div className={tab === 'predict' ? 'side-item side-stack is-active' : 'side-item side-stack'} role="tabpanel" aria-labelledby="tab-predict">
+            <PredictPanel
+              matchId={MATCH_ID}
+              match={match}
+              score={score}
+              balls={balls}
               user={user}
               onSignIn={onSignIn}
+              boardVersion={boardVersion}
             />
+            <Leaderboard entries={leaderboard} user={user} />
           </div>
           <div className={tab === 'chat' ? 'side-item is-active' : 'side-item'} role="tabpanel" aria-labelledby="tab-chat">
             <ComingSoon

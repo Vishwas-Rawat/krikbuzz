@@ -25,13 +25,15 @@ public class BallService {
     private final MatchRepository matchRepository;
     private final MatchService matchService;
     private final ApplicationEventPublisher events;
+    private final PredictionService predictionService;
 
     public BallService(BallRepository ballRepository, MatchRepository matchRepository, MatchService matchService,
-                       ApplicationEventPublisher events) {
+                       ApplicationEventPublisher events, PredictionService predictionService) {
         this.ballRepository = ballRepository;
         this.matchRepository = matchRepository;
         this.matchService = matchService;
         this.events = events;
+        this.predictionService = predictionService;
     }
 
     /** GET /balls?since=40 -> balls 41, 42, 43... in order. since below 0 is treated as 0. */
@@ -67,11 +69,15 @@ public class BallService {
 
         Ball ball = new Ball(matchId, nextSeq, match.getCurrentGameNo(), input.innings(), input.over(),
                 input.runs(), input.extra(), input.wicket(), input.batter(), input.bowler());
-        BallDto saved = toBallDto(ballRepository.save(ball));
+        Ball savedBall = ballRepository.save(ball);
+        BallDto saved = toBallDto(savedBall);
 
         // Tell the WebSocket hub. It sends the ball to fans only AFTER this transaction commits,
         // so a fan never gets a ball that isn't in the database yet.
         events.publishEvent(new BallSavedEvent(saved));
+
+        // If this ball finished an over, score the predictions for it (same transaction)
+        predictionService.afterBallSaved(matchId, lastBall.orElse(null), savedBall);
         return saved;
     }
 

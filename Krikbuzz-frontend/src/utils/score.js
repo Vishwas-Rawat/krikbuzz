@@ -72,3 +72,22 @@ export function gameResult(score, match) {
   if (need === 1) return 'Match tied';
   return `${match.teamA} won by ${plural(need - 1, 'run')}`;
 }
+
+export const BUCKETS = ['0-5', '6-10', '11+'];
+
+// Which over fans can guess right now: the next over that has NOT started.
+// Same rules as the backend's PredictionRules.openOver(). null = this game is finished.
+export function openOver(score, lastBall, oversPerInnings) {
+  if (!score) return null;
+  const { innings, legalBalls, wickets, runs, target } = score;
+  const inningsDone = legalBalls >= oversPerInnings * 6 || wickets >= 10 || (target != null && runs >= target);
+  if (inningsDone) return innings === 1 ? { innings: 2, over: 1 } : null;
+
+  const over = Math.floor(legalBalls / 6) + 1; // the over the next legal ball belongs to
+  const started =
+    legalBalls % 6 !== 0 ||
+    (lastBall != null && lastBall.gameNo === score.gameNo && lastBall.innings === innings && lastBall.over === over);
+  if (!started) return { innings, over };
+  if (over < oversPerInnings) return { innings, over: over + 1 };
+  return innings === 1 ? { innings: 2, over: 1 } : null;
+}

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.krikbuzz.dto.BallDto;
 import com.krikbuzz.dto.BallSavedEvent;
+import com.krikbuzz.dto.LeaderboardChangedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -81,6 +82,35 @@ public class MatchSocketHub {
     public int fanCount(String matchId) {
         Set<FanConnection> fans = fansByMatch.get(matchId);
         return fans == null ? 0 : fans.size();
+    }
+
+    /**
+     * After an over is scored (and committed): send the new leaderboard to every fan of the match.
+     * Same sender thread per fan as the balls, so it arrives after the ball that ended the over.
+     */
+    @TransactionalEventListener
+    public void onLeaderboardChanged(LeaderboardChangedEvent event) {
+        String matchId = event.board().matchId();
+        Set<FanConnection> fans = fansByMatch.get(matchId);
+        if (fans == null || fans.isEmpty()) {
+            return;
+        }
+        TextMessage message;
+        try {
+            message = new TextMessage(objectMapper.writeValueAsString(event.board()));
+        } catch (JsonProcessingException e) {
+            log.warn("Could not turn the leaderboard into JSON: {}", e.getMessage());
+            return;
+        }
+        for (FanConnection fan : new ArrayList<>(fans)) {
+            senderFor(fan).execute(() -> {
+                try {
+                    fan.sendOther(message);
+                } catch (Exception e) {
+                    leave(matchId, fan);
+                }
+            });
+        }
     }
 
     /** Turns a ball into the JSON text message fans get. */
