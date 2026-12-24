@@ -528,7 +528,9 @@ sequenceDiagram
 ### How a new ball reaches every fan
 `BallService.addBall()` saves the ball and publishes `BallSavedEvent` →
 `MatchSocketHub.onBallSaved()` runs **after the transaction commits** (`@TransactionalEventListener`)
-→ makes the JSON **once** → sends the same message to every fan of that match.
+→ makes the JSON **once** → hands each fan to one of **8 sender threads**, so many fans get the
+ball at the same time (not one by one). After the last send it logs
+`Ball 2755 sent to 50 fans in 30 ms`.
 
 ### Big ideas in simple words
 - **Join first, then catch up.** If we read the database first and joined later, a ball
@@ -541,6 +543,11 @@ sequenceDiagram
   that can't take messages for 5 s (or has 512 KB waiting) is closed. They reconnect with
   `since` and lose nothing. One slow phone never slows the others.
 - **Serialize once.** 1,000 fans = 1 JSON string, not 1,000.
+- **Send in parallel, keep order.** 8 single-thread senders. A fan always uses the same
+  sender (`senderFor(fan)`), and each sender works in order, so ball 41 always reaches a fan
+  before 42. (If 42 went first, `sendIfNew` would drop 41 and the fan would miss it.)
+- **Load test.** `node loadtest/ws-load-test.mjs <backend> 50 30` opens 50 fans and checks
+  missing, duplicate, out-of-order balls and the first-fan-to-last-fan spread (must be < 1 s).
 - **Thread-safe.** Fans join on web threads, balls arrive on the simulator thread:
   `ConcurrentHashMap` + `synchronized` methods in `FanConnection`.
 
