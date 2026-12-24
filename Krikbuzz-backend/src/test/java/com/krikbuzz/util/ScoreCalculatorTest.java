@@ -27,6 +27,7 @@ class ScoreCalculatorTest {
         assertThat(s.overs()).isEqualTo("0.0");
         assertThat(s.runRate()).isZero();
         assertThat(s.innings()).isEqualTo(1);
+        assertThat(s.target()).isNull();   // no target in innings 1
     }
 
     @Test
@@ -68,6 +69,7 @@ class ScoreCalculatorTest {
         assertThat(s.innings()).isEqualTo(2);
         assertThat(s.runs()).isEqualTo(2);
         assertThat(s.wickets()).isZero();
+        assertThat(s.target()).isEqualTo(13);  // innings 1 made 12, so 13 to win
     }
 
     @Test

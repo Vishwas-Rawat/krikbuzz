@@ -27,7 +27,11 @@ public final class ScoreCalculator {
         int runs = 0;
         int wickets = 0;
         int legalBalls = 0;
+        int firstInningsRuns = 0;
         for (Ball ball : gameBalls) {
+            if (ball.getInnings() == 1) {
+                firstInningsRuns += ball.getRuns();  // for the target in innings 2
+            }
             if (ball.getInnings() != innings) {
                 continue; // only count the current innings
             }
@@ -39,8 +43,13 @@ public final class ScoreCalculator {
                 legalBalls++;                  // wides and no-balls do NOT count as balls
             }
         }
+        // Target only exists in innings 2: team B must score 1 more than team A
+        Integer target = null;
+        if (innings == 2) {
+            target = firstInningsRuns + 1;
+        }
         return new ScoreboardDto(gameNo, innings, runs, wickets, formatOvers(legalBalls), legalBalls,
-                runRate(runs, legalBalls));
+                runRate(runs, legalBalls), target);
     }
 
     /** 64 legal balls -> "10.4" */
