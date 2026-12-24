@@ -48,6 +48,16 @@ public class MatchService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Match not found"));
     }
 
+    /** Result of the game before the current one. null while game 1 is being played. */
+    private String lastResult(Match match) {
+        int previousGame = match.getCurrentGameNo() - 1;
+        if (previousGame < 1) {
+            return null;
+        }
+        List<Ball> balls = ballRepository.findByMatchIdAndGameNoOrderBySeqAsc(match.getId(), previousGame);
+        return ScoreCalculator.result(balls, match.getOversPerInnings(), match.getTeamA(), match.getTeamB());
+    }
+
     private MatchDto toDto(Match match) {
         // Score = only the balls of the game being played now (the demo loops game 1, 2, 3...)
         List<Ball> gameBalls = ballRepository.findByMatchIdAndGameNoOrderBySeqAsc(
@@ -66,7 +76,8 @@ public class MatchService {
                 match.getStatus().name().toLowerCase(),   // "live" or "ended"
                 match.getOversPerInnings(),
                 lastSeq,
-                score
+                score,
+                lastResult(match)
         );
     }
 }
