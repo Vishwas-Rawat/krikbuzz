@@ -57,6 +57,17 @@ public class FanConnection {
         sendIfNew(seq, message);
     }
 
+    /**
+     * A message that is not a ball, e.g. the leaderboard. It has no seq, so no order check.
+     * Skipped while catching up: the page loads the leaderboard itself when it opens.
+     */
+    public synchronized void sendOther(TextMessage message) throws IOException {
+        if (catchingUp || !session.isOpen()) {
+            return;
+        }
+        session.sendMessage(message);
+    }
+
     /** Only send balls newer than the last one sent: no duplicates, always in order. */
     private void sendIfNew(long seq, TextMessage message) throws IOException {
         if (seq <= lastSentSeq || !session.isOpen()) {
