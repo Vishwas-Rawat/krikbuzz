@@ -8,6 +8,7 @@ public record MatchDto(
         String status,          // "live" or "ended"
         int oversPerInnings,
         long lastSeq,           // 0 if no ball bowled yet
-        ScoreboardDto score
+        ScoreboardDto score,
+        String lastResult       // winner of the previous game, e.g. "India won by 12 runs"; null for game 1
 ) {
 }

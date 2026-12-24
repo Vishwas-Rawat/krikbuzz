@@ -3,6 +3,8 @@
 // - adds "Authorization: Bearer <token>" when we are logged in
 // - turns an error reply like { "error": "...", "fields": {...} } into an ApiError
 
+import { API_BASE } from '../config';
+
 const TOKEN_KEY = 'krikbuzz_token';
 
 export const tokenStore = {
@@ -27,8 +29,9 @@ export async function api(path, { method = 'GET', body } = {}) {
 
   let res;
   try {
-    // In dev, "/api/..." goes through the Vite proxy to http://localhost:8080
-    res = await fetch(path, {
+    // Dev: API_BASE is empty, so "/api/..." goes through the Vite proxy to localhost:8080.
+    // Prod: API_BASE is the Render backend address.
+    res = await fetch(API_BASE + path, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
