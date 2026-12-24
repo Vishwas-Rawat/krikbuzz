@@ -10,9 +10,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.TextMessage;
 
+import jakarta.annotation.PreDestroy;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Keeps the list of connected fans per match and sends every new ball to all of them.
@@ -27,8 +33,38 @@ public class MatchSocketHub {
     private final Map<String, Set<FanConnection>> fansByMatch = new ConcurrentHashMap<>();
     private final ObjectMapper objectMapper;
 
+    /**
+     * Sender threads. Fans are split between them, so one slow fan only slows the fans on
+     * its own thread, and many fans are sent to at the same time instead of one by one.
+     * Each thread works through its queue in order, and a fan always uses the same
+     * thread, so every fan still gets its balls in seq order.
+     */
+    private static final int SENDER_THREADS = 8;
+    private final List<ExecutorService> senders = new ArrayList<>();
+
     public MatchSocketHub(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
+        for (int i = 0; i < SENDER_THREADS; i++) {
+            final int number = i;
+            senders.add(Executors.newSingleThreadExecutor(task -> {
+                Thread thread = new Thread(task, "ws-sender-" + number);
+                thread.setDaemon(true);
+                return thread;
+            }));
+        }
+    }
+
+    /** App is shutting down: stop the sender threads. */
+    @PreDestroy
+    public void stopSenders() {
+        for (ExecutorService sender : senders) {
+            sender.shutdownNow();
+        }
+    }
+
+    /** The same fan always gets the same sender thread (keeps its balls in order). */
+    private ExecutorService senderFor(FanConnection fan) {
+        return senders.get(Math.floorMod(fan.hashCode(), SENDER_THREADS));
     }
 
     public void join(String matchId, FanConnection fan) {
@@ -70,14 +106,27 @@ public class MatchSocketHub {
             log.warn("Could not turn ball {} into JSON: {}", ball.seq(), e.getMessage());
             return;
         }
-        for (FanConnection fan : fans) {
-            try {
-                fan.sendLive(ball.seq(), message);
-            } catch (Exception e) {
-                // One broken or slow fan must not stop the others. They will reconnect with ?since=
-                log.debug("Dropping a fan of {}: {}", ball.matchId(), e.getMessage());
-                leave(ball.matchId(), fan);
-            }
+        // Copy the set: fans may join or leave while we are sending
+        List<FanConnection> targets = new ArrayList<>(fans);
+        long start = System.nanoTime();
+        AtomicInteger left = new AtomicInteger(targets.size());
+
+        for (FanConnection fan : targets) {
+            senderFor(fan).execute(() -> {
+                try {
+                    fan.sendLive(ball.seq(), message);
+                } catch (Exception e) {
+                    // One broken or slow fan must not stop the others. They will reconnect with ?since=
+                    log.debug("Dropping a fan of {}: {}", ball.matchId(), e.getMessage());
+                    leave(ball.matchId(), fan);
+                } finally {
+                    // The last send to finish logs how long the whole fan-out took
+                    if (left.decrementAndGet() == 0) {
+                        long ms = (System.nanoTime() - start) / 1_000_000;
+                        log.info("Ball {} sent to {} fans in {} ms", ball.seq(), targets.size(), ms);
+                    }
+                }
+            });
         }
     }
 }

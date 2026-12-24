@@ -270,7 +270,7 @@ flowchart LR
     C -->|2 missed| E[BallService.ballsSince] --> F[(balls)]
     C -->|3| G[FanConnection.finishCatchUp]
     H[BallService.addBall] -->|BallSavedEvent| I[MatchSocketHub.onBallSaved after commit]
-    I -->|same JSON to all| J[FanConnection.sendLive] --> A
+    I -->|same JSON, 8 sender threads| J[FanConnection.sendLive] --> A
 ```
 
 | Layer | File | Function | What it does |
@@ -279,6 +279,6 @@ flowchart LR
 | Security | `config/SecurityConfig.java` | `securityFilterChain()` | `/ws` is public |
 | Handler | `component/MatchSocketHandler.java` | `afterConnectionEstablished()` | Checks query, joins hub, sends missed, goes live |
 | Handler | `component/MatchSocketHandler.java` | `afterConnectionClosed()` | Removes the fan |
-| Hub | `component/MatchSocketHub.java` | `onBallSaved()` | After commit: JSON once, send to every fan |
+| Hub | `component/MatchSocketHub.java` | `onBallSaved()` | After commit: JSON once, send to every fan in parallel (8 sender threads, same thread per fan), log the time |
 | Fan | `component/FanConnection.java` | `sendMissed()`, `sendLive()`, `finishCatchUp()` | Queue during catch-up; only seq > last sent |
 | Service | `service/BallService.java` | `addBall()` | Saves the ball, publishes `BallSavedEvent` |

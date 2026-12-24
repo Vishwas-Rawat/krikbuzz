@@ -193,8 +193,12 @@ Each fan remembers the last seq sent and only sends bigger ones, so no gaps, no 
 
 ### "How does a new ball reach 1,000 fans within a second?"
 "When a ball is saved, BallService publishes an event. After the database commit, the hub
-turns the ball into JSON once and sends the same message to every fan. A slow fan is
-dropped after 5 seconds instead of slowing everyone; they reconnect with since and lose nothing."
+turns the ball into JSON once and gives it to 8 sender threads, so fans are sent to in
+parallel, not one by one. Each fan always uses the same thread, so its balls stay in order.
+A slow fan is dropped after 5 seconds instead of slowing everyone; they reconnect with since
+and lose nothing. I tested it with a script that opens 50 fans and checks every ball arrives,
+in order, and how long the last fan waits after the first. The server also logs how long
+each fan-out took."
 
 ### "Why send only after the commit?"
 "If I sent before commit and the fan reconnected, the ball might not be in the database
