@@ -74,12 +74,23 @@ export default function AuthPage({ onSignedIn, onGuest }) {
   return (
     <div className="auth">
       <div className="auth-hero">
-        <h1>{isSignup ? 'Join the crowd' : 'Welcome back'}</h1>
-        <p>Live scores, predictions and fan chat, ball by ball.</p>
+        <span className="auth-kicker">
+          <span className="auth-dot" aria-hidden="true" /> Live now · India vs Australia
+        </span>
+        <h1>{isSignup ? <>Join the <span>crowd</span></> : <>Back to the <span>stands</span></>}</h1>
+        <p>Every ball as it happens. Guess the next over, climb the leaderboard, talk with fans.</p>
+
+        <ul className="auth-perks">
+          <li><span className="perk-chip chip-four">4</span>Ball by ball, live</li>
+          <li><span className="perk-chip chip-six">+10</span>Predict the over</li>
+          <li><span className="perk-chip chip-wicket">#1</span>Top the leaderboard</li>
+        </ul>
+
+        <Stadium />
       </div>
 
       <div className="card auth-card">
-        <div className="tabs" role="tablist" aria-label="Login or sign up">
+        <div className="tabs tabs-slide" style={{ '--n': 2, '--i': isSignup ? 1 : 0 }} role="tablist" aria-label="Login or sign up">
           <button type="button" role="tab" aria-selected={!isSignup} className={!isSignup ? 'tab active' : 'tab'} onClick={() => switchMode('login')}>
             Log in
           </button>
@@ -89,7 +100,8 @@ export default function AuthPage({ onSignedIn, onGuest }) {
         </div>
 
         {/* noValidate: we show our own friendly messages instead of the browser's */}
-        <form onSubmit={submit} noValidate className="form">
+        {/* key={mode}: a new form for each tab, so its fields animate in again */}
+        <form key={mode} onSubmit={submit} noValidate className="form form-enter">
           {formError && (
             <div className="alert" role="alert">{formError}</div>
           )}
@@ -126,5 +138,30 @@ export default function AuthPage({ onSignedIn, onGuest }) {
         </button>
       </div>
     </div>
+  );
+}
+
+// Laptop only: a small cricket ground drawn in SVG. The ball runs from the bat to the boundary.
+function Stadium() {
+  return (
+    <svg className="stadium" viewBox="0 0 400 260" aria-hidden="true">
+      <ellipse cx="200" cy="130" rx="190" ry="120" className="st-ground" />
+      <ellipse cx="200" cy="130" rx="150" ry="92" className="st-ring" />
+      <ellipse cx="200" cy="130" rx="70" ry="44" className="st-ring st-inner" />
+      <rect x="186" y="92" width="28" height="76" rx="3" className="st-pitch" />
+      <line x1="190" y1="98" x2="210" y2="98" className="st-crease" />
+      <line x1="190" y1="162" x2="210" y2="162" className="st-crease" />
+      <g className="st-stumps">
+        <rect x="196" y="93" width="2" height="6" /><rect x="199" y="93" width="2" height="6" /><rect x="202" y="93" width="2" height="6" />
+        <rect x="196" y="161" width="2" height="6" /><rect x="199" y="161" width="2" height="6" /><rect x="202" y="161" width="2" height="6" />
+      </g>
+      <path id="shot" d="M200 160 Q 300 150 350 72" className="st-path" />
+      <circle r="5" className="st-ball">
+        <animateMotion dur="2.6s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.2 0.7 0.4 1">
+          <mpath href="#shot" />
+        </animateMotion>
+      </circle>
+      <text x="394" y="34" textAnchor="end" className="st-four">FOUR!</text>
+    </svg>
   );
 }

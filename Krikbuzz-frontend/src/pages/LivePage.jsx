@@ -3,6 +3,7 @@ import Scoreboard from '../components/Scoreboard';
 import BallList, { ThisOver } from '../components/BallList';
 import PredictPanel from '../components/PredictPanel';
 import Leaderboard from '../components/Leaderboard';
+import InfoTip from '../components/InfoTip';
 import { useLiveMatch } from '../useLiveMatch';
 
 const MATCH_ID = 'demo';
@@ -13,17 +14,14 @@ const TABS = [
   { id: 'chat', label: 'Chat' },
 ];
 
-// "India" -> "IND", for the small score in the tab bar
-function short(team) {
-  return team.slice(0, 3).toUpperCase();
-}
-
 // The live match screen. Anyone can watch, logged in or guest.
 // Phone: scoreboard on top, then a tab bar that sticks to the top while scrolling.
 // Laptop: scoreboard on the left (stays in place), tabs and their content on the right.
 export default function LivePage({ user, onSignOut, onSignIn }) {
   const { match, score, balls, status, lastResult, leaderboard, boardVersion, retry } = useLiveMatch(MATCH_ID);
   const [tab, setTab] = useState('live');
+  // Laptop only: the right side shows either "Predict & chat" or the full leaderboard
+  const [deskView, setDeskView] = useState('play');
 
   if (status === 'loading') {
     return <div className="card loading" role="status">Loading the match…</div>;
@@ -38,27 +36,20 @@ export default function LivePage({ user, onSignOut, onSignIn }) {
     );
   }
 
-  const batting = score.innings === 1 ? match.teamA : match.teamB;
-
   return (
     <div className="live">
       <div className="live-side">
-        <Scoreboard match={match} score={score} status={status} />
+        <Scoreboard match={match} score={score} status={status} lastBall={balls[0]} />
         {lastResult && (
           <p className="last-result">
             <span>Last game</span> {lastResult}
           </p>
         )}
-        <AccountRow user={user} onSignOut={onSignOut} onSignIn={onSignIn} />
       </div>
 
       <div className="live-main">
         <div className="tab-bar">
-          {/* small score, so it stays visible on a phone when the big board scrolls away */}
-          <span className="tab-score" aria-hidden="true">
-            {short(batting)} {score.runs}/{score.wickets} <span>({score.overs})</span>
-          </span>
-          <div className="tabs live-tabs" role="tablist" aria-label="Match sections">
+          <div className="tabs live-tabs tabs-slide" style={{ '--n': TABS.length, '--i': TABS.findIndex((t) => t.id === tab) }} role="tablist" aria-label="Match sections">
             {TABS.map((t) => (
               <button
                 key={t.id}
@@ -81,7 +72,27 @@ export default function LivePage({ user, onSignOut, onSignIn }) {
           <BallList balls={balls} />
         </div>
 
-        <div className={`panel panel-side${tab !== 'live' ? ' is-active' : ''}`}>
+        <div className={`panel panel-side${tab !== 'live' ? ' is-active' : ''}`} data-desk={deskView}>
+          <div className="tabs desk-switch tabs-slide" style={{ '--n': 2, '--i': deskView === 'board' ? 1 : 0 }} role="tablist" aria-label="Side panel">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={deskView === 'play'}
+              className={deskView === 'play' ? 'tab active' : 'tab'}
+              onClick={() => setDeskView('play')}
+            >
+              Predict &amp; chat
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={deskView === 'board'}
+              className={deskView === 'board' ? 'tab active' : 'tab'}
+              onClick={() => setDeskView('board')}
+            >
+              Leaderboard
+            </button>
+          </div>
           <div className={tab === 'predict' ? 'side-item side-stack is-active' : 'side-item side-stack'} role="tabpanel" aria-labelledby="tab-predict">
             <PredictPanel
               matchId={MATCH_ID}
@@ -98,6 +109,7 @@ export default function LivePage({ user, onSignOut, onSignIn }) {
             <ComingSoon
               title="Fan chat"
               text="Talk with other fans, ball by ball."
+              info="Chat live with every fan watching this match. You can send up to 5 messages in 10 seconds."
               user={user}
               onSignIn={onSignIn}
             />
@@ -113,33 +125,18 @@ export default function LivePage({ user, onSignOut, onSignIn }) {
 }
 
 // Placeholder until the predictions and chat features are built
-function ComingSoon({ title, text, user, onSignIn }) {
+function ComingSoon({ title, text, info, user, onSignIn }) {
   return (
     <section className="card state-card">
-      <p className="section-title">{title}</p>
+      <div className="card-head">
+        <p className="section-title">{title}</p>
+        {info && <InfoTip label={`About ${title.toLowerCase()}`}>{info}</InfoTip>}
+      </div>
       <p className="muted">{text}</p>
       <p className="small muted">Coming soon.</p>
       {!user && (
         <button className="btn btn-primary" onClick={onSignIn}>Log in to take part</button>
       )}
     </section>
-  );
-}
-
-function AccountRow({ user, onSignOut, onSignIn }) {
-  return (
-    <div className="account-row">
-      {user ? (
-        <>
-          <span className="muted small">Signed in as <strong>{user.displayName}</strong></span>
-          <button className="btn-link inline" onClick={onSignOut}>Log out</button>
-        </>
-      ) : (
-        <>
-          <span className="muted small">Watching as a guest</span>
-          <button className="btn-link inline" onClick={onSignIn}>Log in to predict and chat</button>
-        </>
-      )}
-    </div>
   );
 }

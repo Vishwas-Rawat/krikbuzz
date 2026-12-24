@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { Avatar, CricketBall } from './Icons';
 
 // Green top bar with the logo.
-// Phone: shows the fan's avatar when signed in.
-// Laptop: also shows the name and a Log out button, or a Log in button for a guest.
+// Phone: the avatar is a button; tapping it opens a small menu with Log out.
+// Laptop: shows the name, the avatar and a Log out button. A guest gets a Log in button.
 export default function Header({ user, onSignOut, onSignIn }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+
   return (
     <header className="header">
       <div className="logo">
@@ -17,8 +20,28 @@ export default function Header({ user, onSignOut, onSignIn }) {
         {user && (
           <>
             <span className="header-name">{user.displayName}</span>
-            <Avatar avatar={user.avatar} name={user.displayName} size={44} />
-            {onSignOut && <button className="header-btn" onClick={onSignOut}>Log out</button>}
+            <span className="avatar-menu">
+              <button
+                type="button"
+                className="avatar-btn"
+                aria-label="Account menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen(!menuOpen)}
+              >
+                <Avatar avatar={user.avatar} name={user.displayName} size={44} />
+              </button>
+              {menuOpen && (
+                <span className="menu">
+                  <span className="menu-name">Signed in as <strong>{user.displayName}</strong></span>
+                  {onSignOut && (
+                    <button type="button" className="menu-item" onClick={() => { setMenuOpen(false); onSignOut(); }}>
+                      Log out
+                    </button>
+                  )}
+                </span>
+              )}
+            </span>
+            {onSignOut && <button className="header-btn header-logout" onClick={onSignOut}>Log out</button>}
           </>
         )}
         {!user && onSignIn && (
