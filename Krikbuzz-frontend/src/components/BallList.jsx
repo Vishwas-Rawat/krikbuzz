@@ -48,6 +48,13 @@ export default function BallList({ balls }) {
   const visible = balls.slice(0, shown);
   const hidden = balls.length - visible.length;
 
+  // Runs in each over, so every over header can show its total. Key: "game-innings-over".
+  const overRuns = {};
+  for (const b of balls) {
+    const key = overKey(b);
+    overRuns[key] = (overRuns[key] || 0) + b.runs;
+  }
+
   return (
     <section className="card ball-list" aria-label="Ball by ball">
       <p className="section-title">Ball by ball</p>
@@ -56,9 +63,20 @@ export default function BallList({ balls }) {
           const chip = ballChip(b);
           const older = balls[i + 1];
           const gameStart = older && older.gameNo !== b.gameNo;
+          // A header on top of each over (the list is newest first, so a new over starts here
+          // when the ball above belongs to another over)
+          const newer = visible[i - 1];
+          const overStart = !newer || overKey(newer) !== overKey(b);
+          const runs = overRuns[overKey(b)];
           return (
             <li key={b.seq}>
-              <div className={`ball-row${i === 0 ? ' newest' : ''}`}>
+              {overStart && (
+                <p className="over-head">
+                  <span>Inn {b.innings} · Over {b.over}</span>
+                  <span>{runs} {runs === 1 ? 'run' : 'runs'}</span>
+                </p>
+              )}
+              <div className={`ball-row row-${chip.kind}${i === 0 ? ' newest' : ''}`}>
                 <span className="ball-over">Ov {b.over}</span>
                 <span className={`chip chip-${chip.kind}`}>{chip.label}</span>
                 <span className="ball-text">{ballText(b)}</span>
@@ -75,4 +93,8 @@ export default function BallList({ balls }) {
       )}
     </section>
   );
+}
+
+function overKey(b) {
+  return `${b.gameNo}-${b.innings}-${b.over}`;
 }

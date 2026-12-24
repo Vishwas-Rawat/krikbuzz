@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { predictionsApi } from '../api/predictions';
 import { BUCKETS, openOver } from '../utils/score';
+import InfoTip from './InfoTip';
 
 // Predict the runs of the next over (rule M4).
 // Shows: which over is open, the 3 buckets, your guess, and your last results.
@@ -58,7 +59,13 @@ export default function PredictPanel({ matchId, match, score, balls, user, onSig
 
   return (
     <section className="card predict" aria-label="Predict the next over">
-      <p className="section-title">Predict the next over</p>
+      <div className="card-head">
+        <p className="section-title">Predict the next over</p>
+        <InfoTip label="How points work">
+          Right bucket: +10. Just next to it (e.g. 6-10 when it was 0-5 or 11+): +3. Closes when the
+          first ball of the over is bowled.
+        </InfoTip>
+      </div>
 
       {!open && <p className="muted">No more overs to predict in this game. Predictions open again when the next game starts.</p>}
 
@@ -92,10 +99,6 @@ export default function PredictPanel({ matchId, match, score, balls, user, onSig
           <button className="btn btn-primary" disabled={!choice || busy} onClick={submit}>
             {busy ? 'Saving…' : 'Lock in my guess'}
           </button>
-          <p className="small muted">
-            Right bucket: +10. Just next to it (e.g. 6-10 when it was 0-5 or 11+): +3. Closes when the
-            first ball of the over is bowled.
-          </p>
         </>
       )}
 

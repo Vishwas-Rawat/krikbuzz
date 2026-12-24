@@ -8,14 +8,15 @@ export default function App() {
   const { user, status, signIn, signOut, continueAsGuest } = useAuth();
 
   return (
-    // The live screen uses a wider page on a laptop; login stays a narrow card
-    <div className={status === 'signedIn' || status === 'guest' ? 'app app-wide' : 'app'}>
+    // Laptop: the live screen uses the full width; login is a two-column page
+    <div className={status === 'signedIn' || status === 'guest' ? 'app app-wide' : 'app app-auth'}>
       <Header
         user={user}
         onSignOut={status === 'signedIn' ? signOut : null}
         onSignIn={status === 'guest' ? signOut : null}
       />
-      <main className="content">
+      {/* key={status}: when the screen changes (login → live), the new one fades in */}
+      <main className="content page-enter" key={status}>
         {status === 'checking' && (
           <div className="card loading" role="status">Checking your login…</div>
         )}
