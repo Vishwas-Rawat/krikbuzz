@@ -1,3 +1,5 @@
+import { gameResult } from '../utils/score';
+
 // The dark green scoreboard: who is batting, runs/wickets, overs and run rate.
 export default function Scoreboard({ match, score, status }) {
   const batting = score.innings === 1 ? match.teamA : match.teamB;
@@ -52,19 +54,15 @@ export default function Scoreboard({ match, score, status }) {
   );
 }
 
-// Innings 2 only: "Target 58 · Need 12 from 9 balls"
+// Innings 2 only: "Target 58 · Need 12 from 9 balls", or the result when the game is over
 function Chase({ match, score }) {
+  const result = gameResult(score, match);
   const need = score.target - score.runs;
   const ballsLeft = match.oversPerInnings * 6 - score.legalBalls;
-  let text;
-  const over = ballsLeft <= 0 || score.wickets >= 10; // no balls or no wickets left
-  if (need <= 0) text = `${match.teamB} won`;
-  else if (over && need === 1) text = 'Match tied';     // scores level
-  else if (over) text = `${match.teamA} won`;
-  else text = `Need ${need} from ${ballsLeft} ${ballsLeft === 1 ? 'ball' : 'balls'}`;
+  const text = result || `Need ${need} from ${ballsLeft} ${ballsLeft === 1 ? 'ball' : 'balls'}`;
 
   return (
-    <p className="sb-chase">
+    <p className={`sb-chase${result ? ' sb-result' : ''}`}>
       <span>Target <strong>{score.target}</strong></span>
       <span>{text}</span>
     </p>

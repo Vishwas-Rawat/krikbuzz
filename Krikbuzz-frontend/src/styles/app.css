@@ -133,6 +133,9 @@ button { font: inherit; cursor: pointer; }
 .sb-score { font-family: var(--font-score); font-size: 64px; line-height: .95; font-weight: 600; }
 .sb-innings { font-size: 13px; color: var(--tile-label); padding-bottom: 6px; }
 .sb-chase { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; padding: 8px 12px; border-radius: 10px; background: #FDE68A; color: #3F2A06; font-size: 14px; font-weight: 600; }
+.sb-chase.sb-result { background: #BBF7D0; color: #14532D; }
+.last-result { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); font-size: 14px; font-weight: 600; }
+.last-result span { color: var(--muted); font-weight: 500; margin-right: 6px; }
 .sb-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0 0; }
 .sb-tiles div { background: var(--tile); border-radius: 12px; padding: 8px 10px; }
 .sb-tiles dt { font-size: 11px; color: var(--tile-label); text-transform: uppercase; letter-spacing: .5px; }

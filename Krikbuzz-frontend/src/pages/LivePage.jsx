@@ -20,7 +20,7 @@ function short(team) {
 // Phone: scoreboard on top, then a tab bar that sticks to the top while scrolling.
 // Laptop: scoreboard on the left (stays in place), tabs and their content on the right.
 export default function LivePage({ user, onSignOut, onSignIn }) {
-  const { match, score, balls, status, retry } = useLiveMatch(MATCH_ID);
+  const { match, score, balls, status, lastResult, retry } = useLiveMatch(MATCH_ID);
   const [tab, setTab] = useState('live');
 
   if (status === 'loading') {
@@ -42,6 +42,11 @@ export default function LivePage({ user, onSignOut, onSignIn }) {
     <div className="live">
       <div className="live-side">
         <Scoreboard match={match} score={score} status={status} />
+        {lastResult && (
+          <p className="last-result">
+            <span>Last game</span> {lastResult}
+          </p>
+        )}
         <AccountRow user={user} onSignOut={onSignOut} onSignIn={onSignIn} />
       </div>
 

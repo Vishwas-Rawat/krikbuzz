@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { matchesApi } from './api/matches';
 import { wsUrl } from './config';
-import { applyBall } from './utils/score';
+import { applyBall, gameResult } from './utils/score';
 
 const RECENT = 60;    // balls to load when the page opens
 const KEEP = 120;     // balls kept in memory (older ones drop off, so the list never grows forever)
@@ -19,8 +19,11 @@ export function useLiveMatch(matchId) {
   const [score, setScore] = useState(null);
   const [balls, setBalls] = useState([]); // newest first
   const [status, setStatus] = useState('loading');
+  const [lastResult, setLastResult] = useState(null); // winner of the previous game
   const [reloadKey, setReloadKey] = useState(0);
   const lastSeq = useRef(0);
+  const matchRef = useRef(null); // the match, for working out the winner
+  const scoreRef = useRef(null); // the newest score, read inside addBall
 
   useEffect(() => {
     let stopped = false; // true after the page closes, so nothing runs late
@@ -32,7 +35,17 @@ export function useLiveMatch(matchId) {
       // Never show a ball twice (replay after reconnect can resend one)
       if (ball.seq <= lastSeq.current) return;
       lastSeq.current = ball.seq;
-      setScore((s) => applyBall(s, ball));
+
+      // A ball of a NEW game: the old game just ended, so remember who won it
+      const old = scoreRef.current;
+      if (old && ball.gameNo !== old.gameNo) {
+        const result = gameResult(old, matchRef.current);
+        if (result) setLastResult(result);
+      }
+
+      const next = applyBall(old, ball);
+      scoreRef.current = next;
+      setScore(next);
       setBalls((list) => [ball, ...list].slice(0, KEEP));
     }
 
@@ -86,8 +99,11 @@ export function useLiveMatch(matchId) {
         for (let i = reply.balls.length - 1; i >= 0; i--) newestFirst.push(reply.balls[i]);
 
         lastSeq.current = newestFirst.length > 0 ? newestFirst[0].seq : m.lastSeq;
+        matchRef.current = m;
+        scoreRef.current = s;
         setMatch(m);
         setScore(s);
+        setLastResult(m.lastResult);
         setBalls(newestFirst);
         connect();
       } catch {
@@ -105,5 +121,5 @@ export function useLiveMatch(matchId) {
     };
   }, [matchId, reloadKey]);
 
-  return { match, score, balls, status, retry: () => setReloadKey((k) => k + 1) };
+  return { match, score, balls, status, lastResult, retry: () => setReloadKey((k) => k + 1) };
 }

@@ -55,3 +55,20 @@ export function ballText(ball) {
   else what = ball.runs + ' runs';
   return `${ball.bowler} to ${ball.batter}, ${what}`;
 }
+
+function plural(n, word) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+// Who won, from an innings-2 score. Same rules as the backend's ScoreCalculator.result().
+// Returns null if the game is still going.
+export function gameResult(score, match) {
+  if (!score || score.target == null) return null;
+  const need = score.target - score.runs;
+  const ballsLeft = match.oversPerInnings * 6 - score.legalBalls;
+  const over = ballsLeft <= 0 || score.wickets >= 10;
+  if (need <= 0) return `${match.teamB} won by ${plural(10 - score.wickets, 'wicket')}`;
+  if (!over) return null;
+  if (need === 1) return 'Match tied';
+  return `${match.teamA} won by ${plural(need - 1, 'run')}`;
+}
