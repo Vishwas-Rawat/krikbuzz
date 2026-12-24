@@ -1,12 +1,14 @@
 package com.krikbuzz.service;
 
 import com.krikbuzz.dto.BallDto;
+import com.krikbuzz.dto.BallSavedEvent;
 import com.krikbuzz.dto.NewBall;
 import com.krikbuzz.entity.Ball;
 import com.krikbuzz.entity.Match;
 import com.krikbuzz.exception.ApiException;
 import com.krikbuzz.repository.BallRepository;
 import com.krikbuzz.repository.MatchRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,11 +24,14 @@ public class BallService {
     private final BallRepository ballRepository;
     private final MatchRepository matchRepository;
     private final MatchService matchService;
+    private final ApplicationEventPublisher events;
 
-    public BallService(BallRepository ballRepository, MatchRepository matchRepository, MatchService matchService) {
+    public BallService(BallRepository ballRepository, MatchRepository matchRepository, MatchService matchService,
+                       ApplicationEventPublisher events) {
         this.ballRepository = ballRepository;
         this.matchRepository = matchRepository;
         this.matchService = matchService;
+        this.events = events;
     }
 
     /** GET /balls?since=40 -> balls 41, 42, 43... in order. since below 0 is treated as 0. */
@@ -62,7 +67,12 @@ public class BallService {
 
         Ball ball = new Ball(matchId, nextSeq, match.getCurrentGameNo(), input.innings(), input.over(),
                 input.runs(), input.extra(), input.wicket(), input.batter(), input.bowler());
-        return toBallDto(ballRepository.save(ball));
+        BallDto saved = toBallDto(ballRepository.save(ball));
+
+        // Tell the WebSocket hub. It sends the ball to fans only AFTER this transaction commits,
+        // so a fan never gets a ball that isn't in the database yet.
+        events.publishEvent(new BallSavedEvent(saved));
+        return saved;
     }
 
     /**
