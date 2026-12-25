@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { matchesApi } from './api/matches';
 import { predictionsApi } from './api/predictions';
+import { chatApi } from './api/chat';
 import { wsUrl } from './config';
 import { applyBall, gameResult } from './utils/score';
 
 const RECENT = 60;    // balls to load when the page opens
 const KEEP = 120;     // balls kept in memory (older ones drop off, so the list never grows forever)
 const MAX_WAIT = 10000;
+const CHAT_KEEP = 100; // chat messages kept in memory
 
 // Live match data for one match.
 // 1. GET the match (score + lastSeq) and the last few balls.
@@ -23,10 +25,20 @@ export function useLiveMatch(matchId) {
   const [lastResult, setLastResult] = useState(null); // winner of the previous game
   const [leaderboard, setLeaderboard] = useState([]);
   const [boardVersion, setBoardVersion] = useState(0); // goes up when an over is scored
+  const [chat, setChat] = useState([]); // chat messages, oldest first
   const [reloadKey, setReloadKey] = useState(0);
   const lastSeq = useRef(0);
   const matchRef = useRef(null); // the match, for working out the winner
   const scoreRef = useRef(null); // the newest score, read inside addBall
+
+  // Adds one chat message. The sender gets their own message twice (POST reply + WebSocket),
+  // so skip an id we already have.
+  function addChat(message) {
+    setChat((list) => {
+      for (const m of list) if (m.id === message.id) return list;
+      return [...list, message].slice(-CHAT_KEEP);
+    });
+  }
 
   useEffect(() => {
     let stopped = false; // true after the page closes, so nothing runs late
@@ -69,6 +81,7 @@ export function useLiveMatch(matchId) {
           return; // not JSON, ignore
         }
         if (msg.type === 'ball') addBall(msg);
+        if (msg.type === 'chat') addChat(msg);
         if (msg.type === 'leaderboard') {
           // An over was just scored: the server pushes the new board to everyone
           setLeaderboard(msg.leaderboard);
@@ -113,6 +126,12 @@ export function useLiveMatch(matchId) {
         setScore(s);
         setLastResult(m.lastResult);
 
+        // Chat so far: also nice to have
+        chatApi
+          .latest(matchId)
+          .then((r) => { if (!stopped) setChat(r.messages); })
+          .catch(() => {});
+
         // Leaderboard: nice to have, so a failure here doesn't break the page
         predictionsApi
           .leaderboard(matchId)
@@ -135,5 +154,8 @@ export function useLiveMatch(matchId) {
     };
   }, [matchId, reloadKey]);
 
-  return { match, score, balls, status, lastResult, leaderboard, boardVersion, retry: () => setReloadKey((k) => k + 1) };
+  return {
+    match, score, balls, status, lastResult, leaderboard, boardVersion, chat, addChat,
+    retry: () => setReloadKey((k) => k + 1),
+  };
 }
