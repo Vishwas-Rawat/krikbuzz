@@ -3,7 +3,7 @@ import Scoreboard from '../components/Scoreboard';
 import BallList, { ThisOver } from '../components/BallList';
 import PredictPanel from '../components/PredictPanel';
 import Leaderboard from '../components/Leaderboard';
-import InfoTip from '../components/InfoTip';
+import ChatPanel from '../components/ChatPanel';
 import { useLiveMatch } from '../useLiveMatch';
 
 const MATCH_ID = 'demo';
@@ -18,7 +18,7 @@ const TABS = [
 // Phone: scoreboard on top, then a tab bar that sticks to the top while scrolling.
 // Laptop: scoreboard on the left (stays in place), tabs and their content on the right.
 export default function LivePage({ user, onSignOut, onSignIn }) {
-  const { match, score, balls, status, lastResult, leaderboard, boardVersion, retry } = useLiveMatch(MATCH_ID);
+  const { match, score, balls, status, lastResult, leaderboard, boardVersion, chat, addChat, retry } = useLiveMatch(MATCH_ID);
   const [tab, setTab] = useState('live');
   // Laptop only: the right side shows either "Predict & chat" or the full leaderboard
   const [deskView, setDeskView] = useState('play');
@@ -106,13 +106,7 @@ export default function LivePage({ user, onSignOut, onSignIn }) {
             <Leaderboard entries={leaderboard} user={user} />
           </div>
           <div className={tab === 'chat' ? 'side-item is-active' : 'side-item'} role="tabpanel" aria-labelledby="tab-chat">
-            <ComingSoon
-              title="Fan chat"
-              text="Talk with other fans, ball by ball."
-              info="Chat live with every fan watching this match. You can send up to 5 messages in 10 seconds."
-              user={user}
-              onSignIn={onSignIn}
-            />
+            <ChatPanel matchId={MATCH_ID} messages={chat} user={user} onSignIn={onSignIn} onSent={addChat} />
           </div>
         </div>
       </div>
@@ -121,22 +115,5 @@ export default function LivePage({ user, onSignOut, onSignIn }) {
         Krikbuzz Live · India vs Australia is a simulated match: a new ball every 2.5 seconds.
       </footer>
     </div>
-  );
-}
-
-// Placeholder until the predictions and chat features are built
-function ComingSoon({ title, text, info, user, onSignIn }) {
-  return (
-    <section className="card state-card">
-      <div className="card-head">
-        <p className="section-title">{title}</p>
-        {info && <InfoTip label={`About ${title.toLowerCase()}`}>{info}</InfoTip>}
-      </div>
-      <p className="muted">{text}</p>
-      <p className="small muted">Coming soon.</p>
-      {!user && (
-        <button className="btn btn-primary" onClick={onSignIn}>Log in to take part</button>
-      )}
-    </section>
   );
 }

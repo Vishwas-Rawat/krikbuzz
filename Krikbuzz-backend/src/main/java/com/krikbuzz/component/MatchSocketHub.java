@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.krikbuzz.dto.BallDto;
 import com.krikbuzz.dto.BallSavedEvent;
+import com.krikbuzz.dto.ChatPostedEvent;
 import com.krikbuzz.dto.LeaderboardChangedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -100,6 +101,36 @@ public class MatchSocketHub {
             message = new TextMessage(objectMapper.writeValueAsString(event.board()));
         } catch (JsonProcessingException e) {
             log.warn("Could not turn the leaderboard into JSON: {}", e.getMessage());
+            return;
+        }
+        for (FanConnection fan : new ArrayList<>(fans)) {
+            senderFor(fan).execute(() -> {
+                try {
+                    fan.sendOther(message);
+                } catch (Exception e) {
+                    leave(matchId, fan);
+                }
+            });
+        }
+    }
+
+    /**
+     * A chat message was saved: send it to every fan of the match. Same sender threads as balls.
+     * fallbackExecution = true: ChatService saves without its own transaction (it doesn't
+     * hold one open while the AI checks the message), so run even when there is no transaction.
+     */
+    @TransactionalEventListener(fallbackExecution = true)
+    public void onChatPosted(ChatPostedEvent event) {
+        String matchId = event.message().matchId();
+        Set<FanConnection> fans = fansByMatch.get(matchId);
+        if (fans == null || fans.isEmpty()) {
+            return;
+        }
+        TextMessage message;
+        try {
+            message = new TextMessage(objectMapper.writeValueAsString(event.message()));
+        } catch (JsonProcessingException e) {
+            log.warn("Could not turn a chat message into JSON: {}", e.getMessage());
             return;
         }
         for (FanConnection fan : new ArrayList<>(fans)) {
