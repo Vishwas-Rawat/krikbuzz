@@ -1,5 +1,6 @@
 package com.krikbuzz.util;
 
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -16,14 +17,34 @@ public final class BadWords {
             "gandu", "randi", "lund", "lavda", "lauda", "harami"
     );
 
+    /**
+     * Long words that are also checked with all spaces and symbols removed, so "chu tiya" or
+     * "c.h.u.t.i.y.a" are still caught. Only words that are never part of a normal word
+     * (not "randi": it is inside "grandiose").
+     */
+    private static final List<String> JOINED = List.of(
+            "fuck", "motherfucker", "asshole", "bitch",
+            "chutiya", "chutiye", "madarchod", "behenchod", "bhenchod", "bhosdike"
+    );
+
     private BadWords() {
     }
 
-    /** "You are a F*cking idiot!!" → words: you, are, a, f, cking, idiot. Any word in the list → true. */
+    /**
+     * Two checks:
+     * 1. Word by word: "You are a FUCKING idiot" → you, are, a, fucking, idiot → "fucking" is in the list.
+     * 2. Joined: "chu tiya!!" → letters only → "chutiya" → contains a JOINED word.
+     */
     public static boolean contains(String text) {
-        String[] words = text.toLowerCase().split("[^a-z]+");
-        for (String word : words) {
+        String lower = text.toLowerCase();
+        for (String word : lower.split("[^a-z]+")) {
             if (WORDS.contains(word)) {
+                return true;
+            }
+        }
+        String joined = lower.replaceAll("[^a-z]", "");
+        for (String bad : JOINED) {
+            if (joined.contains(bad)) {
                 return true;
             }
         }
