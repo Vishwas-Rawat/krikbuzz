@@ -2,6 +2,8 @@ package com.krikbuzz.service;
 
 import com.krikbuzz.component.AiClient;
 import com.krikbuzz.util.BadWords;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -10,6 +12,11 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class ModerationService {
+
+    private static final Logger log = LoggerFactory.getLogger(ModerationService.class);
+
+    /** Room for a short "thinking" part plus the one-word answer. */
+    private static final int MAX_TOKENS = 200;
 
     private static final String RULES = """
             You moderate a live cricket fan chat. Reply with exactly one word: ALLOW or BLOCK.
@@ -31,12 +38,20 @@ public class ModerationService {
         if (BadWords.contains(text)) {
             return false;
         }
-        String verdict = aiClient.complete(RULES, text, 3);
+        String verdict = aiClient.complete(RULES, text, MAX_TOKENS);
         if (verdict == null) {
             // AI off or down: the word list already ran, so we let the message through
             // instead of stopping the whole chat
             return true;
         }
-        return !verdict.toUpperCase().startsWith("BLOCK");
+        String answer = verdict.toUpperCase();
+        if (answer.contains("BLOCK")) {
+            return false;
+        }
+        if (!answer.contains("ALLOW")) {
+            // Neither word: we can't tell, so we let it through, but write it down to check later
+            log.warn("AI gave an unclear answer: {}", verdict);
+        }
+        return true;
     }
 }

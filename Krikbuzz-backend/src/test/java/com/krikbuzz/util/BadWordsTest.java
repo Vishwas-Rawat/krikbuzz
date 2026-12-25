@@ -14,6 +14,18 @@ class BadWordsTest {
     }
 
     @Test
+    void spacesAndSymbolsDontHideIt() {
+        assertTrue(BadWords.contains("chu tiya"));
+        assertTrue(BadWords.contains("chutiy a"));
+        assertTrue(BadWords.contains("c.h.u.t.i.y.a"));
+    }
+
+    @Test
+    void normalWordsWithAPieceInsideAreFine() {
+        assertFalse(BadWords.contains("What a grandiose shot"));   // "randi" is inside, but not checked joined
+    }
+
+    @Test
     void normalCricketTalkIsFine() {
         assertFalse(BadWords.contains("What a six! Kohli is on fire"));
         assertFalse(BadWords.contains("This bowler is useless today"));
