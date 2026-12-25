@@ -84,11 +84,19 @@ export default function ChatPanel({ matchId, messages, user, onSignIn, onSent })
             placeholder="Say something about the match…"
             autoComplete="off"
             aria-invalid={error ? 'true' : undefined}
-            aria-describedby={error ? 'chat-error' : undefined}
+            aria-describedby={error ? 'chat-count chat-error' : 'chat-count'}
           />
           <button type="submit" className="btn btn-primary chat-send" disabled={busy || !text.trim()}>
             {busy ? '…' : 'Send'}
           </button>
+          {/* Live count, e.g. "120/300". The box stops at 300, same as the backend limit. */}
+          <p
+            id="chat-count"
+            className={text.length >= MAX_LENGTH - 30 ? 'chat-count near' : 'chat-count'}
+            aria-live="polite"
+          >
+            {text.length}/{MAX_LENGTH}
+          </p>
           {error && <p id="chat-error" className="field-error chat-error" role="alert">{error}</p>}
         </form>
       ) : (

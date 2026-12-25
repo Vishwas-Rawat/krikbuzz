@@ -246,6 +246,8 @@ button { font: inherit; cursor: pointer; }
 .chat-form input[aria-invalid='true'] { border-color: var(--red); }
 .chat-send { min-height: 46px; padding: 0 18px; width: auto; }
 .chat-error { grid-column: 1 / -1; margin: 0; }
+.chat-count { grid-column: 1 / -1; margin: -2px 2px 0; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chat-count.near { color: var(--wicket); font-weight: 700; }   /* last 30 characters */
 
 /* ---------- animations ---------- */
 /* a new screen (login → live) fades in */
