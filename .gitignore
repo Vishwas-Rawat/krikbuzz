@@ -17,6 +17,7 @@ dist/
 .DS_Store
 Thumbs.db
 
-# My own study notes: kept on my PC, not in the repo
+# My own notes and AI rules: kept on my PC, not in the repo
 WALKTHROUGH.md
 LEARNING.md
+CLAUDE.md
