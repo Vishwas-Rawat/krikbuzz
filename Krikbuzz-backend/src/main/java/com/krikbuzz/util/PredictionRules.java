@@ -14,9 +14,18 @@ public final class PredictionRules {
     public static final List<String> BUCKETS = List.of("0-5", "6-10", "11+");
     static final int MAX_WICKETS = 10;
 
-    /** Which over fans can guess right now. */
-    public record Slot(int innings, int over) {
+    /**
+     * Which over fans can guess right now.
+     * nextGame = true: this game is over (or in its last over), so the guess is for over 1 of the NEXT game.
+     */
+    public record Slot(int innings, int over, boolean nextGame) {
+        public Slot(int innings, int over) {
+            this(innings, over, false);
+        }
     }
+
+    /** Over 1 of the game that starts after this one. */
+    static final Slot NEXT_GAME_FIRST_OVER = new Slot(1, 1, true);
 
     private PredictionRules() {
     }
@@ -49,8 +58,21 @@ public final class PredictionRules {
     }
 
     /**
-     * The next over that has NOT started yet, or null when this game is finished.
+     * During innings 2, fans can ALSO guess over 1 of the next game, any time.
+     * The game can end early (target reached, all out), and the next game starts 2.5 s later,
+     * so this gives fans the whole innings to guess it. The balls never pause.
+     * In innings 2, "innings 1, over 1" can only mean the next game: this game's is long over.
+     */
+    public static boolean isNextGameFirstOver(ScoreboardDto score, int innings, int over) {
+        return score.innings() == 2 && innings == 1 && over == 1;
+    }
+
+    /**
+     * The next over that has NOT started yet.
      * Example: 5 overs, innings 1, 14 legal balls (over 3 is going on) -> innings 1, over 4.
+     * When this game is finished (or in its last over), it's over 1 of the next game, because the
+     * next game's first ball comes 2.5 s after this game's last one: without this, fans could never
+     * guess over 1 of any game after the first.
      *
      * @param score    the score of the innings being played now (ScoreCalculator.score)
      * @param lastBall the newest ball of this game, or null if none yet
@@ -61,7 +83,7 @@ public final class PredictionRules {
                 || score.wickets() >= MAX_WICKETS
                 || (score.target() != null && score.runs() >= score.target());
         if (inningsDone) {
-            return innings == 1 ? new Slot(2, 1) : null;
+            return innings == 1 ? new Slot(2, 1) : NEXT_GAME_FIRST_OVER;
         }
 
         int over = score.legalBalls() / 6 + 1;   // the over the next legal ball belongs to
@@ -74,6 +96,6 @@ public final class PredictionRules {
         if (over < oversPerInnings) {
             return new Slot(innings, over + 1);
         }
-        return innings == 1 ? new Slot(2, 1) : null;   // last over is going on
+        return innings == 1 ? new Slot(2, 1) : NEXT_GAME_FIRST_OVER;   // last over is going on
     }
 }

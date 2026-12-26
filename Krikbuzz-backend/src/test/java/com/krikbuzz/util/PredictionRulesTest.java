@@ -70,10 +70,24 @@ class PredictionRulesTest {
     }
 
     @Test
-    void finishedGameHasNoOpenOver() {
+    void finishedGameOpensOverOneOfTheNextGame() {
+        Slot next = new Slot(1, 1, true);
         // target 41 reached
-        assertThat(PredictionRules.openOver(score(2, 41, 3, 20, 41), ball(2, 4, null), 5)).isNull();
+        assertThat(PredictionRules.openOver(score(2, 41, 3, 20, 41), ball(2, 4, null), 5)).isEqualTo(next);
         // all 5 overs of innings 2 bowled
-        assertThat(PredictionRules.openOver(score(2, 30, 3, 30, 41), ball(2, 5, null), 5)).isNull();
+        assertThat(PredictionRules.openOver(score(2, 30, 3, 30, 41), ball(2, 5, null), 5)).isEqualTo(next);
+    }
+
+    @Test
+    void duringInnings2OverOneOfTheNextGameCanBeGuessed() {
+        assertThat(PredictionRules.isNextGameFirstOver(score(2, 10, 1, 8, 41), 1, 1)).isTrue();
+        assertThat(PredictionRules.isNextGameFirstOver(score(2, 10, 1, 8, 41), 2, 3)).isFalse();   // a normal over
+        assertThat(PredictionRules.isNextGameFirstOver(score(1, 10, 1, 8, null), 1, 1)).isFalse(); // innings 1: no
+    }
+
+    @Test
+    void inLastOverOfInnings2TheNextGameIsOpen() {
+        // 26 legal balls of 30: over 5 of innings 2 is going on
+        assertThat(PredictionRules.openOver(score(2, 30, 3, 26, 41), ball(2, 5, null), 5)).isEqualTo(new Slot(1, 1, true));
     }
 }

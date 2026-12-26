@@ -76,12 +76,13 @@ export function gameResult(score, match) {
 export const BUCKETS = ['0-5', '6-10', '11+'];
 
 // Which over fans can guess right now: the next over that has NOT started.
-// Same rules as the backend's PredictionRules.openOver(). null = this game is finished.
+// Same rules as the backend's PredictionRules.openOver().
+// nextGame: true = this game is done (or in its last over), so it's over 1 of the next game.
 export function openOver(score, lastBall, oversPerInnings) {
   if (!score) return null;
   const { innings, legalBalls, wickets, runs, target } = score;
   const inningsDone = legalBalls >= oversPerInnings * 6 || wickets >= 10 || (target != null && runs >= target);
-  if (inningsDone) return innings === 1 ? { innings: 2, over: 1 } : null;
+  if (inningsDone) return innings === 1 ? { innings: 2, over: 1 } : NEXT_GAME;
 
   const over = Math.floor(legalBalls / 6) + 1; // the over the next legal ball belongs to
   const started =
@@ -89,5 +90,7 @@ export function openOver(score, lastBall, oversPerInnings) {
     (lastBall != null && lastBall.gameNo === score.gameNo && lastBall.innings === innings && lastBall.over === over);
   if (!started) return { innings, over };
   if (over < oversPerInnings) return { innings, over: over + 1 };
-  return innings === 1 ? { innings: 2, over: 1 } : null;
+  return innings === 1 ? { innings: 2, over: 1 } : NEXT_GAME;
 }
+
+const NEXT_GAME = { innings: 1, over: 1, nextGame: true };
