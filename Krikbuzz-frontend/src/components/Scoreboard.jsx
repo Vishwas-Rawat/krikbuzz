@@ -26,7 +26,7 @@ export default function Scoreboard({ match, score, status, lastBall }) {
       <div className="sb-left">
       <div className="sb-top">
         <span className={`sb-status sb-${status}`}>
-          {status === 'live' ? 'LIVE' : 'Reconnecting…'}
+          {statusText(status)}
         </span>
         <span className="sb-sim">Simulated match · Game {score.gameNo}</span>
       </div>
@@ -99,7 +99,7 @@ function DeskBoard({ match, score, status, batting, bowling }) {
   return (
     <div className="sb-desk">
       <div className="sbd-strip">
-        <span className={`sb-status sb-${status}`}>{status === 'live' ? 'LIVE' : 'Reconnecting…'}</span>
+        <span className={`sb-status sb-${status}`}>{statusText(status)}</span>
         <span className="sbd-match">
           {match.teamA} <span className="muted-light">vs</span> {match.teamB}
         </span>
@@ -158,4 +158,11 @@ function flashFor(ball) {
   if (ball.runs === 6 && !ball.extra) return { kind: 'six', text: 'SIX!' };
   if (ball.runs === 4 && !ball.extra) return { kind: 'four', text: 'FOUR!' };
   return null;
+}
+
+// The small badge on the scoreboard
+function statusText(status) {
+  if (status === 'live') return 'LIVE';
+  if (status === 'offline') return 'OFFLINE';
+  return 'Reconnecting…';
 }

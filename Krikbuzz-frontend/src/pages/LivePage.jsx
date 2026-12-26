@@ -6,6 +6,7 @@ import Leaderboard from '../components/Leaderboard';
 import ChatPanel from '../components/ChatPanel';
 import AskPanel from '../components/AskPanel';
 import { useLiveMatch } from '../useLiveMatch';
+import { timeText } from '../utils/offline';
 
 const MATCH_ID = 'demo';
 
@@ -20,7 +21,7 @@ const TABS = [
 // Phone: scoreboard on top, then a tab bar that sticks to the top while scrolling.
 // Laptop: scoreboard on the left (stays in place), tabs and their content on the right.
 export default function LivePage({ user, onSignOut, onSignIn }) {
-  const { match, score, balls, status, lastResult, leaderboard, boardVersion, chat, addChat, commentary, retry } = useLiveMatch(MATCH_ID);
+  const { match, score, balls, status, savedAt, lastResult, leaderboard, boardVersion, chat, addChat, commentary, retry } = useLiveMatch(MATCH_ID);
   const [tab, setTab] = useState('live');
   // Laptop only: the right side shows "Predict & chat", the full leaderboard, or Ask
   const [deskView, setDeskView] = useState('play');
@@ -41,6 +42,17 @@ export default function LivePage({ user, onSignOut, onSignIn }) {
   return (
     <div className="live">
       <div className="live-side">
+        {/* Offline (bonus): say clearly that this is the last saved score, not live */}
+        {status === 'offline' && (
+          <div className="offline-bar" role="status">
+            <span>
+              {savedAt
+                ? `You're offline. Showing the last score from ${timeText(savedAt)}.`
+                : "You're offline. The score will update when the internet is back."}
+            </span>
+            {savedAt && <button type="button" className="offline-retry" onClick={retry}>Try again</button>}
+          </div>
+        )}
         <Scoreboard match={match} score={score} status={status} lastBall={balls[0]} />
         {lastResult && (
           <p className="last-result">

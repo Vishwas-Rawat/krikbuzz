@@ -144,6 +144,14 @@ button { font: inherit; cursor: pointer; }
 .sb-live { background: var(--live); }
 .sb-live::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #fff; margin-right: 6px; vertical-align: 1px; animation: pulse 1.4s infinite; }
 .sb-reconnecting { background: #92400E; }
+.sb-offline { background: #4B5563; }
+/* offline scorecard (bonus): grey bar above the scoreboard */
+.offline-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin-bottom: 12px; padding: 10px 14px; border-radius: 12px;
+  background: #F3F4F6; border: 1px solid #D1D5DB; color: #374151; font-size: 14px; font-weight: 500;
+}
+.offline-retry { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1.5px solid #9CA3AF; background: #fff; color: #374151; font-weight: 700; }
 .sb-sim { font-size: 12px; color: var(--tile-label); }
 .sb-teams { margin: 12px 0 0; font-weight: 600; font-size: 15px; }
 .muted-light { color: var(--tile-label); font-weight: 400; }
