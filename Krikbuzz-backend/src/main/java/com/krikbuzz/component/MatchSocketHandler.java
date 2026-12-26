@@ -61,14 +61,17 @@ public class MatchSocketHandler extends TextWebSocketHandler {
             rawSession.close(CloseStatus.POLICY_VIOLATION.withReason("Unknown matchId"));
             return;
         }
+        // The newest ball we have (0 = no balls yet)
+        long latestSeq = 0;
+        Optional<Ball> last = ballRepository.findTopByMatchIdOrderBySeqDesc(matchId);
+        if (last.isPresent()) {
+            latestSeq = last.get().getSeq();
+        }
+
         long since;
         if (sinceText == null || sinceText.isBlank()) {
             // No since: start from the newest ball, so only live balls are sent
-            since = 0;
-            Optional<Ball> last = ballRepository.findTopByMatchIdOrderBySeqDesc(matchId);
-            if (last.isPresent()) {
-                since = last.get().getSeq();
-            }
+            since = latestSeq;
         } else {
             try {
                 since = Math.max(0, Long.parseLong(sinceText.trim()));
@@ -76,6 +79,9 @@ public class MatchSocketHandler extends TextWebSocketHandler {
                 rawSession.close(CloseStatus.BAD_DATA.withReason("since must be a number"));
                 return;
             }
+            // A since bigger than our newest ball (an old tab after a fresh database, or a typo):
+            // start from the newest ball. Otherwise every live ball would look "already sent".
+            since = Math.min(since, latestSeq);
         }
 
         // Thread-safe wrapper: Spring's WebSocketSession must not be written by two threads at once
