@@ -131,6 +131,35 @@ class PredictionControllerTest {
     }
 
     @Test
+    void afterTheGameEndsOverOneOfTheNextGameIsOpen() throws Exception {
+        newMatch("pred-next");
+        for (int i = 0; i < 6; i++) {
+            bowl("pred-next", 1, 1, 1);   // innings 1: 6 runs
+        }
+        for (int i = 0; i < 6; i++) {
+            bowl("pred-next", 2, 1, 0);   // innings 2: 0 runs, all 6 balls → game 1 finished
+        }
+        String token = fanToken("pred-next@test.com");
+        predict("pred-next", token, 1, 1, "6-10")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.gameNo").value(2));   // saved for the next game
+        predict("pred-next", token, 1, 1, "0-5").andExpect(status().isConflict());   // once only
+    }
+
+    @Test
+    void duringInnings2FansCanGuessOverOneOfTheNextGame() throws Exception {
+        newMatch("pred-early");
+        for (int i = 0; i < 6; i++) {
+            bowl("pred-early", 1, 1, 1);   // innings 1: 6 runs
+        }
+        bowl("pred-early", 2, 1, 0);       // innings 2 has started
+        String token = fanToken("pred-early@test.com");
+        predict("pred-early", token, 1, 1, "0-5")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.gameNo").value(2));   // for the next game, while this one goes on
+    }
+
+    @Test
     void myPredictionsNeedAToken() throws Exception {
         mockMvc.perform(get("/api/matches/demo/predictions/me")).andExpect(status().isUnauthorized());
     }

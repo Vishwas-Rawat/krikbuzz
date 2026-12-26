@@ -74,12 +74,15 @@ public class PredictionService {
         Ball lastBall = gameBalls.isEmpty() ? null : gameBalls.get(gameBalls.size() - 1);
         Slot open = PredictionRules.openOver(score, lastBall, match.getOversPerInnings());
 
-        if (open == null) {
-            throw new ApiException(HttpStatus.CONFLICT, "No more overs to predict in this game. Predictions open when the next game starts");
-        }
         int innings = request.innings();
         int over = request.over();
-        if (innings != open.innings() || over != open.over()) {
+        // In innings 2, a guess for over 1 of the next game is always allowed (see PredictionRules)
+        boolean nextGameGuess = PredictionRules.isNextGameFirstOver(score, innings, over);
+
+        if (!nextGameGuess && open == null) {
+            throw new ApiException(HttpStatus.CONFLICT, "No more overs to predict in this game. Predictions open when the next game starts");
+        }
+        if (!nextGameGuess && (innings != open.innings() || over != open.over())) {
             boolean alreadyStarted = innings < open.innings() || (innings == open.innings() && over < open.over());
             if (alreadyStarted) {
                 throw new ApiException(HttpStatus.CONFLICT, "Over has already started");
@@ -87,11 +90,13 @@ public class PredictionService {
             throw new ApiException(HttpStatus.CONFLICT,
                     "You can only predict the next over: innings " + open.innings() + ", over " + open.over());
         }
-        if (predictionRepository.existsByUserIdAndMatchIdAndGameNoAndInningsAndOverNo(userId, matchId, gameNo, innings, over)) {
+        // A guess for over 1 of the next game is saved with the next game's number
+        int guessGame = nextGameGuess || open.nextGame() ? gameNo + 1 : gameNo;
+        if (predictionRepository.existsByUserIdAndMatchIdAndGameNoAndInningsAndOverNo(userId, matchId, guessGame, innings, over)) {
             throw new ApiException(HttpStatus.CONFLICT, "You already predicted this over");
         }
 
-        Prediction saved = predictionRepository.save(new Prediction(userId, matchId, gameNo, innings, over, bucket));
+        Prediction saved = predictionRepository.save(new Prediction(userId, matchId, guessGame, innings, over, bucket));
         return toDto(saved);
     }
 
