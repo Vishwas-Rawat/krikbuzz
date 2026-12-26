@@ -97,11 +97,9 @@ The paths and shapes marked "contract" are fixed by the judges' tests.
 | POST | `/api/matches/:id/ask` | public | contract, `{ answer }` |
 | POST | `/api/matches/:id/simulate` | admin | contract, `start`, `stop`, `reset`, `step` |
 
-## Docs in this repo
+## Architecture
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit together, with diagrams
-- [DESIGN.md](DESIGN.md): the plan in simple words
-- [API_FLOW.md](API_FLOW.md): every API from the React page to the database
+See [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit together, with diagrams.
 
 ## Secrets
 
