@@ -130,7 +130,7 @@ button { font: inherit; cursor: pointer; }
   position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px;
   background: var(--page); padding: 8px 0;
 }
-.live-tabs { flex: 1; grid-template-columns: repeat(3, 1fr); margin: 0; }
+.live-tabs { flex: 1; grid-template-columns: repeat(var(--n), 1fr); margin: 0; }
 .btn-soft { width: 100%; margin-top: 10px; background: var(--dot); color: var(--text); min-height: 44px; font-size: 15px; }
 .state-card { padding: 22px 18px; display: flex; flex-direction: column; gap: 14px; text-align: center; }
 .state-card p { margin: 0; }
@@ -248,6 +248,42 @@ button { font: inherit; cursor: pointer; }
 .chat-error { grid-column: 1 / -1; margin: 0; }
 .chat-count { grid-column: 1 / -1; margin: -2px 2px 0; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .chat-count.near { color: var(--wicket); font-weight: 700; }   /* last 30 characters */
+
+/* ---------- AI: commentary line under each ball, Ask the match ---------- */
+/* commentary: a small speech bubble under the ball, tinted like its row */
+.ball-comm {
+  display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; padding: 6px 10px;
+  border-radius: 4px 12px 12px 12px; background: rgba(255, 255, 255, .8);
+  border: 1px solid rgba(15, 23, 42, .06); box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  font-size: 13px; line-height: 1.45; font-weight: 500; color: #334155;
+  animation: comm-in .45s cubic-bezier(.2, .7, .3, 1) both;
+}
+.comm-mark { color: var(--green); font-size: 16px; line-height: 1; margin-top: 1px; }
+.comm-text { flex: 1; }
+/* big moments: the bubble takes the row's colour */
+.row-four .ball-comm { color: #1E3A8A; border-color: rgba(37, 99, 235, .25); }
+.row-four .comm-mark { color: var(--four); }
+.row-six .ball-comm { color: #9A3412; border-color: rgba(234, 88, 12, .25); }
+.row-six .comm-mark { color: var(--six); }
+.row-wicket .ball-comm { color: #991B1B; border-color: rgba(220, 38, 38, .25); }
+.row-wicket .comm-mark { color: var(--wicket); }
+.row-extra .comm-mark { color: #B7791F; }
+@keyframes comm-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+.ask { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.ask .card-head { margin-bottom: 0; }
+.ask-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-chip {
+  border: 1.5px solid var(--border); background: #fff; color: var(--text); border-radius: 999px;
+  padding: 8px 12px; min-height: 40px; font-size: 13px; font-weight: 600;
+}
+.ask-chip:hover:not(:disabled) { border-color: var(--green); color: var(--green); }
+.ask-chip:disabled { opacity: .6; }
+.ask-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ask-empty { font-size: 14px; text-align: center; padding: 18px 0; }
+.ask-item { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; animation: fade-up .3s ease-out both; }
+.ask-item.thinking { color: var(--muted); font-style: italic; }
+.ask-q { margin: 0 0 4px; font-weight: 700; font-size: 14px; }
+.ask-a { margin: 0; font-size: 14px; line-height: 1.45; }
 
 /* ---------- animations ---------- */
 /* a new screen (login → live) fades in */
@@ -471,11 +507,19 @@ button { font: inherit; cursor: pointer; }
   .panel.panel-side, .panel.panel-side:not(.is-active) { grid-area: side; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
   .panel-side .side-stack:not(.is-active), .panel-side .side-stack { display: contents; }
   /* two buttons on top: "Predict & chat" (side by side) or the leaderboard (full width) */
-  .desk-switch { display: grid; grid-column: 1 / -1; margin: 0; }
-  .panel-side[data-desk="play"] .leaderboard { display: none; }
+  .desk-switch { display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-column: 1 / -1; margin: 0; }
+  /* "Predict & chat": predict + chat side by side */
+  .panel-side[data-desk="play"] .leaderboard,
+  .panel-side[data-desk="play"] .side-ask { display: none; }
+  /* "Leaderboard": only the board, full width */
   .panel-side[data-desk="board"] .predict,
   .panel-side[data-desk="board"] .side-item:not(.side-stack) { display: none; }
   .panel-side[data-desk="board"] .leaderboard { grid-column: 1 / -1; }
+  /* "Ask": only Ask the match, full width */
+  .panel-side[data-desk="ask"] .predict,
+  .panel-side[data-desk="ask"] .leaderboard,
+  .panel-side[data-desk="ask"] .side-item:not(.side-stack):not(.side-ask) { display: none; }
+  .panel-side[data-desk="ask"] .side-ask { display: block; grid-column: 1 / -1; }
   .panel-side .predict, .panel-side .side-item:not(.side-stack) > .card { height: 100%; }
   .chat-list { height: 340px; }
 

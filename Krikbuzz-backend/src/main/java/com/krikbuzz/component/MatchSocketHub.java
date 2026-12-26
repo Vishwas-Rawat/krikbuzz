@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.krikbuzz.dto.BallDto;
 import com.krikbuzz.dto.BallSavedEvent;
 import com.krikbuzz.dto.ChatPostedEvent;
+import com.krikbuzz.dto.CommentaryReadyEvent;
 import com.krikbuzz.dto.LeaderboardChangedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -131,6 +132,36 @@ public class MatchSocketHub {
             message = new TextMessage(objectMapper.writeValueAsString(event.message()));
         } catch (JsonProcessingException e) {
             log.warn("Could not turn a chat message into JSON: {}", e.getMessage());
+            return;
+        }
+        for (FanConnection fan : new ArrayList<>(fans)) {
+            senderFor(fan).execute(() -> {
+                try {
+                    fan.sendOther(message);
+                } catch (Exception e) {
+                    leave(matchId, fan);
+                }
+            });
+        }
+    }
+
+    /**
+     * A commentary line is ready (rule M6a): send it to the match's fans as its own
+     * "commentary" message. It comes a moment after its ball; the ball never waited for it.
+     * fallbackExecution = true: the line is saved on the commentary thread, outside a transaction.
+     */
+    @TransactionalEventListener(fallbackExecution = true)
+    public void onCommentaryReady(CommentaryReadyEvent event) {
+        String matchId = event.line().matchId();
+        Set<FanConnection> fans = fansByMatch.get(matchId);
+        if (fans == null || fans.isEmpty()) {
+            return;
+        }
+        TextMessage message;
+        try {
+            message = new TextMessage(objectMapper.writeValueAsString(event.line()));
+        } catch (JsonProcessingException e) {
+            log.warn("Could not turn a commentary line into JSON: {}", e.getMessage());
             return;
         }
         for (FanConnection fan : new ArrayList<>(fans)) {
