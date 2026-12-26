@@ -33,8 +33,8 @@ export function ThisOver({ balls }) {
 }
 
 // Ball-by-ball list, newest on top. Shows 12 balls, "Show more" adds 12 more.
-// A line marks where a new game started.
-export default function BallList({ balls }) {
+// A line marks where a new game started. Each ball shows its commentary line once it arrives.
+export default function BallList({ balls, commentary = {} }) {
   const [shown, setShown] = useState(PAGE);
 
   if (balls.length === 0) {
@@ -79,7 +79,16 @@ export default function BallList({ balls }) {
               <div className={`ball-row row-${chip.kind}${i === 0 ? ' newest' : ''}`}>
                 <span className="ball-over">Ov {b.over}</span>
                 <span className={`chip chip-${chip.kind}`}>{chip.label}</span>
-                <span className="ball-text">{ballText(b)}</span>
+                <span className="ball-text">
+                  {ballText(b)}
+                  {/* Commentary line, when it has arrived (a moment after the ball). */}
+                  {commentary[b.seq] && (
+                    <span className="ball-comm">
+                      <span className="comm-mark" aria-hidden="true">❝</span>
+                      <span className="comm-text">{commentary[b.seq].text}</span>
+                    </span>
+                  )}
+                </span>
               </div>
               {gameStart && <p className="game-divider">Game {b.gameNo} started</p>}
             </li>

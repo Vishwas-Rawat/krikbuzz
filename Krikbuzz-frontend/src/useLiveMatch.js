@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { matchesApi } from './api/matches';
 import { predictionsApi } from './api/predictions';
 import { chatApi } from './api/chat';
+import { aiApi } from './api/ai';
 import { wsUrl } from './config';
 import { applyBall, gameResult } from './utils/score';
 
@@ -26,6 +27,7 @@ export function useLiveMatch(matchId) {
   const [leaderboard, setLeaderboard] = useState([]);
   const [boardVersion, setBoardVersion] = useState(0); // goes up when an over is scored
   const [chat, setChat] = useState([]); // chat messages, oldest first
+  const [commentary, setCommentary] = useState({}); // seq -> line, e.g. { 41: { text: "FOUR! ...", source: "AI" } }
   const [reloadKey, setReloadKey] = useState(0);
   const lastSeq = useRef(0);
   const matchRef = useRef(null); // the match, for working out the winner
@@ -82,6 +84,8 @@ export function useLiveMatch(matchId) {
         }
         if (msg.type === 'ball') addBall(msg);
         if (msg.type === 'chat') addChat(msg);
+        // The commentary line comes a moment AFTER its ball, as its own message
+        if (msg.type === 'commentary') setCommentary((c) => trimLines({ ...c, [msg.seq]: { text: msg.text, source: msg.source } }));
         if (msg.type === 'leaderboard') {
           // An over was just scored: the server pushes the new board to everyone
           setLeaderboard(msg.leaderboard);
@@ -126,6 +130,17 @@ export function useLiveMatch(matchId) {
         setScore(s);
         setLastResult(m.lastResult);
 
+        // Commentary lines for the balls we just loaded
+        aiApi
+          .commentary(matchId, Math.max(0, m.lastSeq - RECENT))
+          .then((r) => {
+            if (stopped) return;
+            const lines = {};
+            for (const c of r.commentary) lines[c.seq] = { text: c.text, source: c.source };
+            setCommentary((old) => ({ ...lines, ...old }));
+          })
+          .catch(() => {});
+
         // Chat so far: also nice to have
         chatApi
           .latest(matchId)
@@ -155,7 +170,16 @@ export function useLiveMatch(matchId) {
   }, [matchId, reloadKey]);
 
   return {
-    match, score, balls, status, lastResult, leaderboard, boardVersion, chat, addChat,
+    match, score, balls, status, lastResult, leaderboard, boardVersion, chat, addChat, commentary,
     retry: () => setReloadKey((k) => k + 1),
   };
+}
+
+// Keep only the newest KEEP commentary lines, like the ball list, so memory never grows forever
+function trimLines(lines) {
+  const seqs = Object.keys(lines);
+  if (seqs.length <= KEEP) return lines;
+  const keep = {};
+  for (const seq of seqs.map(Number).sort((a, b) => b - a).slice(0, KEEP)) keep[seq] = lines[seq];
+  return keep;
 }

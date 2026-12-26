@@ -4,6 +4,7 @@ import BallList, { ThisOver } from '../components/BallList';
 import PredictPanel from '../components/PredictPanel';
 import Leaderboard from '../components/Leaderboard';
 import ChatPanel from '../components/ChatPanel';
+import AskPanel from '../components/AskPanel';
 import { useLiveMatch } from '../useLiveMatch';
 
 const MATCH_ID = 'demo';
@@ -12,15 +13,16 @@ const TABS = [
   { id: 'live', label: 'Live' },
   { id: 'predict', label: 'Predict' },
   { id: 'chat', label: 'Chat' },
+  { id: 'ask', label: 'Ask' },
 ];
 
 // The live match screen. Anyone can watch, logged in or guest.
 // Phone: scoreboard on top, then a tab bar that sticks to the top while scrolling.
 // Laptop: scoreboard on the left (stays in place), tabs and their content on the right.
 export default function LivePage({ user, onSignOut, onSignIn }) {
-  const { match, score, balls, status, lastResult, leaderboard, boardVersion, chat, addChat, retry } = useLiveMatch(MATCH_ID);
+  const { match, score, balls, status, lastResult, leaderboard, boardVersion, chat, addChat, commentary, retry } = useLiveMatch(MATCH_ID);
   const [tab, setTab] = useState('live');
-  // Laptop only: the right side shows either "Predict & chat" or the full leaderboard
+  // Laptop only: the right side shows "Predict & chat", the full leaderboard, or Ask
   const [deskView, setDeskView] = useState('play');
 
   if (status === 'loading') {
@@ -69,11 +71,11 @@ export default function LivePage({ user, onSignOut, onSignIn }) {
         {/* Phone: only the chosen tab shows. Laptop: the CSS shows all of them at once. */}
         <div className={`panel panel-live${tab === 'live' ? ' is-active' : ''}`} role="tabpanel" aria-labelledby="tab-live">
           <ThisOver balls={balls} />
-          <BallList balls={balls} />
+          <BallList balls={balls} commentary={commentary} />
         </div>
 
         <div className={`panel panel-side${tab !== 'live' ? ' is-active' : ''}`} data-desk={deskView}>
-          <div className="tabs desk-switch tabs-slide" style={{ '--n': 2, '--i': deskView === 'board' ? 1 : 0 }} role="tablist" aria-label="Side panel">
+          <div className="tabs desk-switch tabs-slide" style={{ '--n': 3, '--i': ['play', 'board', 'ask'].indexOf(deskView) }} role="tablist" aria-label="Side panel">
             <button
               type="button"
               role="tab"
@@ -92,6 +94,15 @@ export default function LivePage({ user, onSignOut, onSignIn }) {
             >
               Leaderboard
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={deskView === 'ask'}
+              className={deskView === 'ask' ? 'tab active' : 'tab'}
+              onClick={() => setDeskView('ask')}
+            >
+              Ask
+            </button>
           </div>
           <div className={tab === 'predict' ? 'side-item side-stack is-active' : 'side-item side-stack'} role="tabpanel" aria-labelledby="tab-predict">
             <PredictPanel
@@ -107,6 +118,9 @@ export default function LivePage({ user, onSignOut, onSignIn }) {
           </div>
           <div className={tab === 'chat' ? 'side-item is-active' : 'side-item'} role="tabpanel" aria-labelledby="tab-chat">
             <ChatPanel matchId={MATCH_ID} messages={chat} user={user} onSignIn={onSignIn} onSent={addChat} />
+          </div>
+          <div className={tab === 'ask' ? 'side-item side-ask is-active' : 'side-item side-ask'} role="tabpanel" aria-labelledby="tab-ask">
+            <AskPanel matchId={MATCH_ID} />
           </div>
         </div>
       </div>
