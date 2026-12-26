@@ -126,7 +126,7 @@ export default function LivePage({ user, onSignOut, onSignIn }) {
               onSignIn={onSignIn}
               boardVersion={boardVersion}
             />
-            <Leaderboard entries={leaderboard} user={user} />
+            <Leaderboard entries={leaderboard} user={user} matchId={MATCH_ID} boardVersion={boardVersion} />
           </div>
           <div className={tab === 'chat' ? 'side-item is-active' : 'side-item'} role="tabpanel" aria-labelledby="tab-chat">
             <ChatPanel matchId={MATCH_ID} messages={chat} user={user} onSignIn={onSignIn} onSent={addChat} />

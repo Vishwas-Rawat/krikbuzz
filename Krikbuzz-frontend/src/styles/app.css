@@ -478,7 +478,9 @@ button { font: inherit; cursor: pointer; }
 .leaderboard li.lb-head .lb-name, .leaderboard li.lb-head .lb-points { font: inherit; }
 .leaderboard li.lb-head + li { border-top: 1px solid var(--border); }
 .leaderboard li.me { box-shadow: inset 3px 0 0 var(--green); background: #F3FAF5; }
-.lb-rank { width: 20px; font-weight: 700; font-size: 13px; color: var(--muted); text-align: center; }
+.leaderboard li.lb-gap { justify-content: center; padding: 2px 8px; border-top: 0; color: var(--muted); font-size: 13px; letter-spacing: 0.15em; }
+.leaderboard li.lb-gap + li { border-top: 1px solid var(--border); }
+.lb-rank { min-width: 20px; font-weight: 700; font-size: 13px; color: var(--muted); text-align: center; }
 .lb-name { flex: 1; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
 .lb-you { color: var(--muted); font-weight: 500; font-size: 13px; }
 .lb-points { font-family: var(--font-score); font-size: 18px; min-width: 28px; text-align: right; }
