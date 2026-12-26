@@ -139,6 +139,20 @@ class MatchSocketTest {
     }
 
     @Test
+    void sinceBiggerThanTheNewestBallStillGetsLiveBalls() throws Exception {
+        matchRepository.save(new Match("ws-big-since", "Team A", "Team B", 5));
+        bowl("ws-big-since"); // seq 1
+
+        TestFan fan = new TestFan();
+        WebSocketSession session = connect(fan, "matchId=ws-big-since&since=999999");
+        assertThat(fan.messages.poll(300, TimeUnit.MILLISECONDS)).isNull(); // nothing to replay
+
+        bowl("ws-big-since"); // seq 2: must still reach the fan
+        assertThat(fan.nextSeq()).isEqualTo(2);
+        session.close();
+    }
+
+    @Test
     void unknownMatchIsClosed() throws Exception {
         TestFan fan = new TestFan();
         connect(fan, "matchId=no-such-match&since=0");
