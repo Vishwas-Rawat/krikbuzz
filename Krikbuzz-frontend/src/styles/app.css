@@ -284,6 +284,19 @@ button { font: inherit; cursor: pointer; }
 .ask-item.thinking { color: var(--muted); font-style: italic; }
 .ask-q { margin: 0 0 4px; font-weight: 700; font-size: 14px; }
 .ask-a { margin: 0; font-size: 14px; line-height: 1.45; }
+/* voice Ask: round mic button next to the input; pulses red while listening */
+.ask .chat-form { grid-template-columns: 1fr auto auto; }
+.mic-btn {
+  flex: none; width: 50px; height: 50px; border-radius: 50%; border: 1.5px solid var(--border);
+  background: #fff; color: var(--green); display: inline-flex; align-items: center; justify-content: center;
+}
+.mic-btn:hover:not(:disabled) { border-color: var(--green); }
+.mic-btn:disabled { opacity: .6; }
+.mic-btn:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.mic-btn.listening { background: var(--red); border-color: var(--red); color: #fff; animation: mic-pulse 1.2s ease-out infinite; }
+@keyframes mic-pulse { 0% { box-shadow: 0 0 0 0 rgba(185, 28, 28, .45); } 100% { box-shadow: 0 0 0 12px rgba(185, 28, 28, 0); } }
+@media (prefers-reduced-motion: reduce) { .mic-btn.listening { animation: none; } }
+.ask-voice { font-size: 12px; }
 
 /* ---------- animations ---------- */
 /* a new screen (login → live) fades in */
