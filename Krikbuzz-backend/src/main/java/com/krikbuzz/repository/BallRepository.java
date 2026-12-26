@@ -20,4 +20,7 @@ public interface BallRepository extends JpaRepository<Ball, Long> {
 
     /** The newest ball of a match (to know the last seq). */
     Optional<Ball> findTopByMatchIdOrderBySeqDesc(String matchId);
+
+    /** One ball by its seq (commentary needs the ball's id). */
+    Optional<Ball> findByMatchIdAndSeq(String matchId, long seq);
 }

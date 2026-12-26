@@ -39,14 +39,23 @@ class MatchSocketTest {
     @Autowired
     private BallService ballService;
 
-    /** A test fan: puts every message it gets into a queue, and remembers if it was closed. */
+    /**
+     * A test fan: ball messages go into one queue, all other messages (commentary, chat,
+     * leaderboard) into another, so the ball checks are not confused by them. Also remembers if it was closed.
+     */
     static class TestFan extends TextWebSocketHandler {
         final BlockingQueue<String> messages = new LinkedBlockingQueue<>();
+        final BlockingQueue<String> others = new LinkedBlockingQueue<>();
         volatile CloseStatus closed;
 
         @Override
         protected void handleTextMessage(WebSocketSession session, TextMessage message) {
-            messages.add(message.getPayload());
+            String json = message.getPayload();
+            if ("ball".equals(JsonPath.read(json, "$.type"))) {
+                messages.add(json);
+            } else {
+                others.add(json);
+            }
         }
 
         @Override
@@ -90,7 +99,13 @@ class MatchSocketTest {
         bowl("ws-replay"); // seq 4
         assertThat(fan.nextSeq()).isEqualTo(4);
 
-        assertThat(fan.messages.poll(300, TimeUnit.MILLISECONDS)).isNull(); // nothing extra, no duplicates
+        assertThat(fan.messages.poll(300, TimeUnit.MILLISECONDS)).isNull(); // no extra or duplicate balls
+
+        // Rule M6a: the ball's commentary comes AFTER it, as its own "commentary" message
+        String line = fan.others.poll(3, TimeUnit.SECONDS);
+        assertThat(line).as("expected a commentary message").isNotNull();
+        assertThat((String) JsonPath.read(line, "$.type")).isEqualTo("commentary");
+        assertThat(((Number) JsonPath.read(line, "$.seq")).longValue()).isEqualTo(4);
         session.close();
     }
 
