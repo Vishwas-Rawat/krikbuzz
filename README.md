@@ -27,6 +27,7 @@ Fans watch a simulated India vs Australia match ball by ball, read AI commentary
 | AI commentary | One line per ball from that ball's data only. Gemini Flash Lite; template line if the AI is slow, down, over budget, or nobody is watching |
 | Ask the match | Answers from this match's data only (Groq, temperature 0), refuses everything else, 10 questions per 30 s per IP |
 | Voice Ask (bonus) | Tap the mic and ask by voice; the answer is shown and read aloud. Uses the browser's own speech support (Chrome, Edge, Safari); the mic is hidden where it isn't supported |
+| Offline scorecard / PWA (bonus) | Installable app (manifest + icons). A network-first service worker keeps the app's files for when there is no internet, and the last score is saved in the browser, so offline the page opens with that score and an "offline" note. It reloads by itself when the internet is back |
 | UI | React, mobile first, works on laptop; loading, empty and error states; keyboard and screen-reader basics |
 
 ## Tech stack
