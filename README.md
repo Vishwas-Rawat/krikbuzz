@@ -93,6 +93,7 @@ The paths and shapes marked "contract" are fixed by the judges' tests.
 | POST | `/api/matches/:id/predictions` | fan | contract, `{ innings, over, bucket }` |
 | GET | `/api/matches/:id/predictions/me` | fan | my last 20 guesses |
 | GET | `/api/matches/:id/leaderboard` | public | contract |
+| GET | `/api/matches/:id/leaderboard/me` | fan | my own rank and points, also below the top 20 |
 | POST | `/api/matches/:id/chat` | fan | contract, 429 rate limit, 422 blocked |
 | GET | `/api/matches/:id/chat` | public | last 50 messages |
 | GET | `/api/matches/:id/commentary?since=<seq>` | public | commentary lines after `seq` |

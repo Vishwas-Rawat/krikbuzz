@@ -163,4 +163,41 @@ class PredictionControllerTest {
     void myPredictionsNeedAToken() throws Exception {
         mockMvc.perform(get("/api/matches/demo/predictions/me")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void fanBelowTheTop20SeesOwnRank() throws Exception {
+        newMatch("pred-rank");
+        // 21 fans guess right (10 points each), one fan picks the bucket next to it (3 points)
+        for (int i = 0; i < 21; i++) {
+            predict("pred-rank", fanToken("pred-rank-top" + i + "@test.com"), 1, 1, "6-10").andExpect(status().isCreated());
+        }
+        String last = fanToken("pred-rank-last@test.com");
+        predict("pred-rank", last, 1, 1, "11+").andExpect(status().isCreated());
+        for (int i = 0; i < 6; i++) {
+            bowl("pred-rank", 1, 1, 1);   // 6 runs -> bucket "6-10"
+        }
+
+        mockMvc.perform(get("/api/matches/pred-rank/leaderboard"))
+                .andExpect(jsonPath("$.leaderboard.length()").value(20));   // still only the top 20
+
+        mockMvc.perform(get("/api/matches/pred-rank/leaderboard/me").header("Authorization", "Bearer " + last))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.me.rank").value(22))     // 21 fans have more points
+                .andExpect(jsonPath("$.me.points").value(3))     // "11+" is next to "6-10"
+                .andExpect(jsonPath("$.me.predictions").value(1));
+    }
+
+    @Test
+    void myRankIsNullBeforeTheFirstGuess() throws Exception {
+        newMatch("pred-rank-none");
+        mockMvc.perform(get("/api/matches/pred-rank-none/leaderboard/me")
+                        .header("Authorization", "Bearer " + fanToken("pred-rank-none@test.com")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.me").doesNotExist());
+    }
+
+    @Test
+    void myRankNeedsAToken() throws Exception {
+        mockMvc.perform(get("/api/matches/demo/leaderboard/me")).andExpect(status().isUnauthorized());
+    }
 }

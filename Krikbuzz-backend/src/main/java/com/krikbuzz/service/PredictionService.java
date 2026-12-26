@@ -181,6 +181,25 @@ public class PredictionService {
         return new LeaderboardResponse("leaderboard", matchId, entries);
     }
 
+    /**
+     * GET /leaderboard/me: my rank and points in this match, for a fan below the top 20.
+     * Rank = fans with more points + 1, so it matches the leaderboard (same points = same rank).
+     */
+    @Transactional(readOnly = true)
+    public LeaderboardEntry myRank(Long userId, String matchId) {
+        matchService.findMatch(matchId);
+        LeaderboardRow mine = predictionRepository.totalsFor(matchId, userId).orElse(null);
+        if (mine == null) {
+            return null;   // no guess yet, so not on the board
+        }
+        long points = mine.getTotalPoints();
+        int rank = (int) predictionRepository.countFansAbove(matchId, points) + 1;
+        User user = userRepository.findById(userId).orElse(null);
+        String name = user == null ? "Fan" : user.getDisplayName();
+        String avatar = user == null ? null : user.getAvatar();
+        return new LeaderboardEntry(rank, userId, name, avatar, points, mine.getPredictionCount());
+    }
+
     /** Scores the open guesses of one finished over. Returns true if any were scored. */
     private boolean scoreOver(String matchId, int gameNo, int innings, int overNo) {
         List<Prediction> open = predictionRepository

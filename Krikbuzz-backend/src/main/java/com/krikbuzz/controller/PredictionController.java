@@ -1,6 +1,7 @@
 package com.krikbuzz.controller;
 
 import com.krikbuzz.dto.LeaderboardResponse;
+import com.krikbuzz.dto.MyRankResponse;
 import com.krikbuzz.dto.PredictionDto;
 import com.krikbuzz.dto.PredictionRequest;
 import com.krikbuzz.dto.PredictionsResponse;
@@ -54,5 +55,14 @@ public class PredictionController {
     @GetMapping("/leaderboard")
     public LeaderboardResponse leaderboard(@PathVariable String id) {
         return predictionService.leaderboard(id);
+    }
+
+    /** My own row on the leaderboard (rank and points), even below the top 20. Needs a token. */
+    @GetMapping("/leaderboard/me")
+    public MyRankResponse myRank(@PathVariable String id, @AuthenticationPrincipal AuthUser authUser) {
+        if (authUser == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Log in to see your rank");
+        }
+        return new MyRankResponse(predictionService.myRank(authUser.id(), id));
     }
 }

@@ -11,4 +11,7 @@ export const predictionsApi = {
 
   // GET /api/matches/demo/leaderboard -> { type, matchId, leaderboard: [...] } (public)
   leaderboard: (id) => api(`/api/matches/${encodeURIComponent(id)}/leaderboard`),
+
+  // GET /api/matches/demo/leaderboard/me -> { me: { rank, points, ... } | null } (needs a token)
+  myRank: (id) => api(`/api/matches/${encodeURIComponent(id)}/leaderboard/me`),
 };
